@@ -197,6 +197,12 @@ through `--replay`.
 
 ## What I learned
 
-- TODO
-- TODO
-- TODO
+- **A speedup depends on the baseline.** Search made my CUDA matrix multiply 2.55x faster, but the best variant is still 3.1x slower
+  than `torch.matmul`.
+- **Simple search is hard to beat in a small space.** On the GPU, random search had the best average (1.50x), ahead of mutation,
+  evolution and greedy.
+- **A learned model has to earn its place.** My cost model barely ranked kernels on unseen tasks (Kendall tau 0.121), and guided
+  search needed more builds than random search to reach its best.
+- **Some kernels have nothing left to tune.** The best of 64 reduction variants was only 4% faster than the default.
+- **Correctness checks find surprises.** Triton's matmul used TF32 by default and was off by up to 0.084. I switched it to full
+  FP32 instead of loosening the test.
