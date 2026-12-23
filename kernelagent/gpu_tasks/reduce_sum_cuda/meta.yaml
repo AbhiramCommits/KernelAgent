@@ -1,0 +1,22 @@
+name: reduce_sum_cuda
+description: Row-wise sum reduction of a dense float32 matrix on the GPU.
+character: memory-bound
+device: cuda
+kernel: kernel.cu
+shapes:
+  small: {M: 4096, N: 4096}
+  large: {M: 8192, N: 32768}
+knobs:
+  THREADS: {kind: int, values: [64, 128, 256, 512], doc: threads per block}
+  LANES: {kind: int, values: [1, 4], doc: adjacent floats per load}
+  UNROLL: {kind: int, values: [1, 2, 4, 8], doc: accumulation-loop unroll factor}
+  PER_ROW_BLOCK: {kind: int, values: [0, 1], doc: one block per row instead of one thread per row}
+default: {THREADS: 128, LANES: 1, UNROLL: 1, PER_ROW_BLOCK: 1}
+flops: "M*N"
+bytes: "4*(M*N + M)"
+rtol: 0.002
+atol: 0.01
+output: {shape: [M], dtype: float32}
+notes:
+  inputs: [x.bin]
+  output: out.bin

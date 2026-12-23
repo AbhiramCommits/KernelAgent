@@ -47,6 +47,11 @@ def _build_block(trial: Trial) -> list[str]:
 
 def _compiler_block(trial: Trial) -> list[str]:
     diagnostics = trial.build.diagnostics
+    if diagnostics.get("source") == "ptxas":
+        return [
+            f"  registers={diagnostics.get('registers')} spills={diagnostics.get('spills')} "
+            f"shared_bytes={diagnostics.get('shared_bytes')}"
+        ]
     if not diagnostics or diagnostics.get("source") != "opt-record":
         return ["  unavailable (no optimization record)"]
     unroll = diagnostics.get("unroll", {})

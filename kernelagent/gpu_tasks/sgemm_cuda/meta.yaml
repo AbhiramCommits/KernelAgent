@@ -1,0 +1,22 @@
+name: sgemm_cuda
+description: Dense single-precision matrix multiply C = A @ B on the GPU, row-major.
+character: compute-bound
+device: cuda
+kernel: kernel.cu
+shapes:
+  small: {M: 512, N: 512, K: 512}
+  large: {M: 2048, N: 2048, K: 1024}
+knobs:
+  BLOCK: {kind: int, values: [8, 16, 32], doc: threads per block side}
+  COLS: {kind: int, values: [1, 2, 4], doc: output columns each thread keeps in registers}
+  UNROLL: {kind: int, values: [1, 2, 4, 8], doc: reduction-loop unroll factor}
+  USE_SHARED: {kind: int, values: [0, 1], doc: stage operands through shared memory}
+default: {BLOCK: 16, COLS: 1, UNROLL: 1, USE_SHARED: 1}
+flops: "2*M*N*K"
+bytes: "4*(M*K + K*N + M*N)"
+rtol: 0.002
+atol: 0.002
+output: {shape: [M, N], dtype: float32}
+notes:
+  inputs: [a.bin, b.bin]
+  output: out.bin

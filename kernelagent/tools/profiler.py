@@ -75,6 +75,19 @@ class DerivedProfiler:
         seconds = run.ms_median / 1000.0
         gflops = self.flops / max(seconds, 1e-12) / 1e9
         gbps = self.bytes / max(seconds, 1e-12) / 1e9
+        if self.task.device != "cpu":
+            # The bandwidth ceiling and cache sizes below describe the host.
+            return ProfileResult(
+                counters={
+                    "flops": self.flops,
+                    "bytes": self.bytes,
+                    "gflops": gflops,
+                    "gbps": gbps,
+                    "arithmetic_intensity": self.flops / max(self.bytes, 1.0),
+                    "kernel_ms": run.ms_median,
+                },
+                source="derived",
+            )
         ceiling = measure_bandwidth_ceiling(int(self.bytes))
         env = probe_environment()
         caches = env.get("cache_bytes", {}) or {}
@@ -163,7 +176,7 @@ def profile_binary(
     prefer_ncu: bool = True,
 ) -> ProfileResult:
     """Use ncu when it is genuinely available, otherwise the derived profiler."""
-    if prefer_ncu and NcuProfiler.is_available():
+    if task.device == "cuda" and prefer_ncu and NcuProfiler.is_available():
         result = NcuProfiler().profile(binary, shape)
         if result.counters and "error" not in result.counters:
             return result
