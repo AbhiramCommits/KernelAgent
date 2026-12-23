@@ -161,7 +161,14 @@ def aggregate_best(
 def assemble_summary() -> dict[str, Any]:
     """Combine every experiment JSON into ``results/summary.json``."""
     experiments: dict[str, Any] = {}
-    for name in ("exp01_strategies", "exp02_ablation", "exp03_cost_model", "exp04_reliability", "exp05_speedup_context"):
+    for name in (
+        "exp01_strategies",
+        "exp02_ablation",
+        "exp03_cost_model",
+        "exp04_reliability",
+        "exp05_speedup_context",
+        "exp06_gpu_search",
+    ):
         path = RESULTS / f"{name}.json"
         if path.exists():
             experiments[name] = json.loads(path.read_text(encoding="utf-8"))
