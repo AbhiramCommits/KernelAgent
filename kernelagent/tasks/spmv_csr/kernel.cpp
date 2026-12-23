@@ -44,6 +44,9 @@ static inline float pattern_value(int row, int slot) {
   return static_cast<float>((row * 131 + slot * 17) % 97) / 97.0f - 0.5f;
 }
 
+#ifdef HANDWRITTEN
+#include "handwritten.hpp"
+#else
 static void spmv(int m, int nnz, const int32_t* KA_RESTRICT rowptr,
                  const int32_t* KA_RESTRICT cols, const float* KA_RESTRICT vals,
                  const float* KA_RESTRICT x, float* KA_RESTRICT y) {
@@ -79,6 +82,7 @@ static void spmv(int m, int nnz, const int32_t* KA_RESTRICT rowptr,
 #endif
   }
 }
+#endif  // HANDWRITTEN
 
 int main(int argc, char** argv) {
   ka::Args args = ka::parse_args(argc, argv);

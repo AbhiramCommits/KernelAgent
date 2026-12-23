@@ -268,7 +268,7 @@ def rank_eval(
 
 @app.command()
 def experiment(
-    name: str = typer.Option(..., help="exp01_strategies|exp02_ablation|exp03_cost_model|exp04_reliability"),
+    name: str = typer.Option(..., help="exp01_strategies|exp02_ablation|exp03_cost_model|exp04_reliability|exp05_speedup_context"),
     json_out: bool = typer.Option(False, "--json"),
 ) -> None:
     """Run one experiment module."""

@@ -35,6 +35,9 @@
 #define KA_UNROLL _Pragma("clang loop unroll(disable)")
 #endif
 
+#ifdef HANDWRITTEN
+#include "handwritten.hpp"
+#else
 static inline float row_sum(const float* KA_RESTRICT p, int n) {
 #if ACCUMULATORS == 1
   float s0 = 0.0f;
@@ -114,6 +117,7 @@ static void layernorm(int rows, int cols, float eps, const float* KA_RESTRICT x,
     }
   }
 }
+#endif  // HANDWRITTEN
 
 int main(int argc, char** argv) {
   ka::Args args = ka::parse_args(argc, argv);

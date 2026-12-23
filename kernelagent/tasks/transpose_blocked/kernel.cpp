@@ -26,6 +26,9 @@
 #define KA_VEC
 #endif
 
+#ifdef HANDWRITTEN
+#include "handwritten.hpp"
+#else
 static void transpose(int m, int n, const float* KA_RESTRICT in, float* KA_RESTRICT out) {
   for (int i0 = 0; i0 < m; i0 += BLOCK) {
     const int i1 = (i0 + BLOCK < m) ? i0 + BLOCK : m;
@@ -51,6 +54,7 @@ static void transpose(int m, int n, const float* KA_RESTRICT in, float* KA_RESTR
     }
   }
 }
+#endif  // HANDWRITTEN
 
 int main(int argc, char** argv) {
   ka::Args args = ka::parse_args(argc, argv);

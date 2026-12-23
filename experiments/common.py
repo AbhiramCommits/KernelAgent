@@ -123,6 +123,8 @@ def write_experiment(
     (results / f"{name}.json").write_text(
         json.dumps(payload, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8"
     )
+    if not trials:
+        return payload
     with (results / f"{name}_trials.jsonl").open("w", encoding="utf-8") as handle:
         for trial in trials:
             handle.write(
@@ -159,7 +161,7 @@ def aggregate_best(
 def assemble_summary() -> dict[str, Any]:
     """Combine every experiment JSON into ``results/summary.json``."""
     experiments: dict[str, Any] = {}
-    for name in ("exp01_strategies", "exp02_ablation", "exp03_cost_model", "exp04_reliability"):
+    for name in ("exp01_strategies", "exp02_ablation", "exp03_cost_model", "exp04_reliability", "exp05_speedup_context"):
         path = RESULTS / f"{name}.json"
         if path.exists():
             experiments[name] = json.loads(path.read_text(encoding="utf-8"))

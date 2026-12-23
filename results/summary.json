@@ -31,8 +31,8 @@
     "machine": "arm64",
     "memory_bytes": 17179869184,
     "nvcc_version": "",
-    "os": "macOS-27.2-arm64-arm-64bit",
-    "python": "3.11.14",
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.12",
     "system": "Darwin"
   },
   "experiments": {
@@ -22092,10 +22092,950 @@
         "probe_runs": 3,
         "timeouts": 3
       }
+    },
+    "exp05_speedup_context": {
+      "budget": 16,
+      "environment": {
+        "cache_bytes": {
+          "l1": 65536,
+          "l2": 4194304
+        },
+        "compiler": "clang++",
+        "compiler_path": "/usr/bin/clang++",
+        "compiler_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+        "cores": 8,
+        "cpu_model": "Apple M3",
+        "cuda_visible": "",
+        "has_ncu": false,
+        "has_nvcc": false,
+        "has_torch": false,
+        "has_triton": false,
+        "llm_provider": null,
+        "machine": "arm64",
+        "memory_bytes": 17179869184,
+        "nvcc_version": "",
+        "os": "macOS-27.2.1-arm64-arm-64bit",
+        "python": "3.12.12",
+        "system": "Darwin"
+      },
+      "experiment": "exp05_speedup_context",
+      "generated_at": "2026-12-23T07:48:23.357608+00:00",
+      "geomean": {
+        "best_vs_default": 2.0823154395048338,
+        "best_vs_handwritten": 0.7950469582671814,
+        "best_vs_library": 1.2192955839597461
+      },
+      "git_sha": "71f64b8",
+      "handwritten_flags": [
+        "-O3",
+        "-march=native",
+        "-DHANDWRITTEN=1"
+      ],
+      "numpy": "2.5.5",
+      "rounds": 5,
+      "rows": [
+        {
+          "best_strategy": "mutation",
+          "best_variant": {
+            "cflags": [],
+            "knobs": {
+              "BLOCK": 16384,
+              "PRAGMA_VECTORIZE": 0,
+              "UNROLL": 2,
+              "USE_RESTRICT": 0
+            },
+            "provenance": "mutation:sweep"
+          },
+          "best_vs_default": 1.0031582695677348,
+          "best_vs_handwritten": 1.0002500407961832,
+          "best_vs_library": 5.178114468038025,
+          "library_name": "numpy bias+relu",
+          "ms": {
+            "best_found": 0.0741019077,
+            "default": 0.0743359415,
+            "handwritten": 0.0741204362,
+            "library": 0.3837081603705883
+          },
+          "ms_rounds": {
+            "best_found": [
+              0.0741321185,
+              0.0740360418,
+              0.0740063066,
+              0.0741019077,
+              0.0741672771
+            ],
+            "default": [
+              0.0771293825,
+              0.0743592981,
+              0.0740005448,
+              0.0741569987,
+              0.0743359415
+            ],
+            "handwritten": [
+              0.0738630794,
+              0.0741204362,
+              0.0740138961,
+              0.0741266025,
+              0.0741237379
+            ],
+            "library": [
+              0.38899993523955345,
+              0.3836248070001602,
+              0.38516707718372345,
+              0.383707694709301,
+              0.3837081603705883
+            ]
+          },
+          "shape": "small",
+          "task": "bias_relu_fused"
+        },
+        {
+          "best_strategy": "mutation",
+          "best_variant": {
+            "cflags": [],
+            "knobs": {
+              "BLOCK": 1024,
+              "PRAGMA_VECTORIZE": 1,
+              "UNROLL": 2,
+              "USE_RESTRICT": 1
+            },
+            "provenance": "mutation:sweep"
+          },
+          "best_vs_default": 1.011565240520044,
+          "best_vs_handwritten": 1.014964613429742,
+          "best_vs_library": 4.479063420840918,
+          "library_name": "numpy bias+relu",
+          "ms": {
+            "best_found": 1.54436131,
+            "default": 1.56222222,
+            "handwritten": 1.56747208,
+            "library": 6.9172922521829605
+          },
+          "ms_rounds": {
+            "best_found": [
+              1.5305557,
+              1.54436131,
+              1.56411109,
+              1.55820861,
+              1.54245831
+            ],
+            "default": [
+              1.55569473,
+              1.55419468,
+              1.64327095,
+              1.56456255,
+              1.56222222
+            ],
+            "handwritten": [
+              1.58416713,
+              1.57190269,
+              1.56506927,
+              1.54343061,
+              1.56747208
+            ],
+            "library": [
+              6.955999881029129,
+              6.97437534108758,
+              6.9172922521829605,
+              6.9012087769806385,
+              6.874582730233669
+            ]
+          },
+          "shape": "large",
+          "task": "bias_relu_fused"
+        },
+        {
+          "best_strategy": "random",
+          "best_variant": {
+            "cflags": [],
+            "knobs": {
+              "BLOCK_L": 128,
+              "LOOP_ORDER": 2,
+              "PRAGMA_VECTORIZE": 1,
+              "UNROLL": 2,
+              "USE_RESTRICT": 1
+            },
+            "provenance": "random"
+          },
+          "best_vs_default": 1.4360256938443134,
+          "best_vs_handwritten": 0.5210439367715088,
+          "best_vs_library": 0.3785109417642959,
+          "library_name": "numpy einsum conv1d",
+          "ms": {
+            "best_found": 0.0704524546,
+            "default": 0.101171535,
+            "handwritten": 0.0367088243,
+            "library": 0.026667024940252304
+          },
+          "ms_rounds": {
+            "best_found": [
+              0.070498597,
+              0.0706529409,
+              0.0704524546,
+              0.0703083296,
+              0.070238716
+            ],
+            "default": [
+              0.103799999,
+              0.101171535,
+              0.101120134,
+              0.101790965,
+              0.100980567
+            ],
+            "handwritten": [
+              0.0370865538,
+              0.0366793318,
+              0.0367088243,
+              0.0366221029,
+              0.0375011223
+            ],
+            "library": [
+              0.029624905437231064,
+              0.027124769985675812,
+              0.02658320590853691,
+              0.026667024940252304,
+              0.025833025574684143
+            ]
+          },
+          "shape": "small",
+          "task": "conv1d_direct"
+        },
+        {
+          "best_strategy": "greedy",
+          "best_variant": {
+            "cflags": [],
+            "knobs": {
+              "BLOCK_L": 128,
+              "LOOP_ORDER": 1,
+              "PRAGMA_VECTORIZE": 0,
+              "UNROLL": 2,
+              "USE_RESTRICT": 1
+            },
+            "provenance": "greedy:BLOCK_L"
+          },
+          "best_vs_default": 1.1274669691669468,
+          "best_vs_handwritten": 0.5726542083713231,
+          "best_vs_library": 1.4301500408686916,
+          "library_name": "numpy einsum conv1d",
+          "ms": {
+            "best_found": 8.49141693,
+            "default": 9.57379211,
+            "handwritten": 4.86264564,
+            "library": 12.144000269472599
+          },
+          "ms_rounds": {
+            "best_found": [
+              8.50516697,
+              8.46325001,
+              8.50416673,
+              8.46879138,
+              8.49141693
+            ],
+            "default": [
+              9.88841569,
+              9.57379211,
+              9.5736254,
+              9.54854162,
+              9.57991695
+            ],
+            "handwritten": [
+              4.8013546,
+              4.90706251,
+              4.7668335,
+              4.86452109,
+              4.86264564
+            ],
+            "library": [
+              11.860624887049198,
+              12.553167063742876,
+              11.869458947330713,
+              12.354915961623192,
+              12.144000269472599
+            ]
+          },
+          "shape": "large",
+          "task": "conv1d_direct"
+        },
+        {
+          "best_strategy": "mutation",
+          "best_variant": {
+            "cflags": [],
+            "knobs": {
+              "ACCUMULATORS": 1,
+              "PRAGMA_VECTORIZE": 1,
+              "TWO_PASS": 1,
+              "UNROLL": 2,
+              "USE_RESTRICT": 1
+            },
+            "provenance": "mutation:sweep"
+          },
+          "best_vs_default": 7.147416657636676,
+          "best_vs_handwritten": 1.2641579026078362,
+          "best_vs_library": 5.300264330105365,
+          "library_name": "numpy layernorm",
+          "ms": {
+            "best_found": 0.104688176,
+            "default": 0.748250013,
+            "handwritten": 0.132342385,
+            "library": 0.5548750050365925
+          },
+          "ms_rounds": {
+            "best_found": [
+              0.10956787,
+              0.104589388,
+              0.104688176,
+              0.1044133,
+              0.104717069
+            ],
+            "default": [
+              0.748250013,
+              0.747895916,
+              0.746822858,
+              0.748666585,
+              0.748479099
+            ],
+            "handwritten": [
+              0.132350378,
+              0.131736408,
+              0.132017572,
+              0.132342385,
+              0.133253772
+            ],
+            "library": [
+              0.5723750218749046,
+              0.5554580129683018,
+              0.5548750050365925,
+              0.5523334257304668,
+              0.5211662501096725
+            ]
+          },
+          "shape": "small",
+          "task": "layernorm_fwd"
+        },
+        {
+          "best_strategy": "random",
+          "best_variant": {
+            "cflags": [
+              "-ffast-math"
+            ],
+            "knobs": {
+              "ACCUMULATORS": 2,
+              "PRAGMA_VECTORIZE": 0,
+              "TWO_PASS": 0,
+              "UNROLL": 1,
+              "USE_RESTRICT": 0
+            },
+            "provenance": "random"
+          },
+          "best_vs_default": 6.579209993441834,
+          "best_vs_handwritten": 0.9640592099622607,
+          "best_vs_library": 4.346843288059182,
+          "library_name": "numpy layernorm",
+          "ms": {
+            "best_found": 0.935180667,
+            "default": 6.15274999,
+            "handwritten": 0.901569535,
+            "library": 4.065083805471659
+          },
+          "ms_rounds": {
+            "best_found": [
+              0.935180667,
+              0.932264,
+              0.937826333,
+              0.932881833,
+              0.939513833
+            ],
+            "default": [
+              6.11079205,
+              6.15649996,
+              6.1387918,
+              6.15274999,
+              6.15812512
+            ],
+            "handwritten": [
+              0.940826489,
+              0.90380564,
+              0.901569535,
+              0.8980347,
+              0.901430535
+            ],
+            "library": [
+              4.174875095486641,
+              4.040332976728678,
+              4.063459113240242,
+              4.065083805471659,
+              4.091749899089336
+            ]
+          },
+          "shape": "large",
+          "task": "layernorm_fwd"
+        },
+        {
+          "best_strategy": "evolution",
+          "best_variant": {
+            "cflags": [],
+            "knobs": {
+              "ACCUMULATORS": 1,
+              "PRAGMA_VECTORIZE": 1,
+              "UNROLL": 2,
+              "USE_RESTRICT": 0
+            },
+            "provenance": "evolution:immigrant"
+          },
+          "best_vs_default": 15.574511634799684,
+          "best_vs_handwritten": 1.1140606836913258,
+          "best_vs_library": 3.256191431344082,
+          "library_name": "numpy sum(axis=1)",
+          "ms": {
+            "best_found": 0.0389383498,
+            "default": 0.606445782,
+            "handwritten": 0.0433796846,
+            "library": 0.12679072096943855
+          },
+          "ms_rounds": {
+            "best_found": [
+              0.0405306553,
+              0.0401250003,
+              0.0383804226,
+              0.0385221151,
+              0.0389383498
+            ],
+            "default": [
+              0.686599,
+              0.60674171,
+              0.604149979,
+              0.606445782,
+              0.603704154
+            ],
+            "handwritten": [
+              0.0437443472,
+              0.0430704316,
+              0.0433796846,
+              0.0435541259,
+              0.0432529534
+            ],
+            "library": [
+              0.12683402746915817,
+              0.1271250657737255,
+              0.11970801278948784,
+              0.12679072096943855,
+              0.12649968266487122
+            ]
+          },
+          "shape": "small",
+          "task": "reduce_sum"
+        },
+        {
+          "best_strategy": "evolution",
+          "best_variant": {
+            "cflags": [],
+            "knobs": {
+              "ACCUMULATORS": 1,
+              "PRAGMA_VECTORIZE": 1,
+              "UNROLL": 2,
+              "USE_RESTRICT": 0
+            },
+            "provenance": "evolution:immigrant"
+          },
+          "best_vs_default": 11.015452587384399,
+          "best_vs_handwritten": 1.0073944423977628,
+          "best_vs_library": 1.9250954312186421,
+          "library_name": "numpy sum(axis=1)",
+          "ms": {
+            "best_found": 2.02851401,
+            "default": 22.3449999,
+            "handwritten": 2.04351374,
+            "library": 3.905083052814007
+          },
+          "ms_rounds": {
+            "best_found": [
+              2.0135697,
+              2.10525002,
+              2.02851401,
+              2.09700006,
+              2.0212916
+            ],
+            "default": [
+              22.33375,
+              22.3277919,
+              22.3449999,
+              22.3655412,
+              22.353875
+            ],
+            "handwritten": [
+              2.01781963,
+              2.10451397,
+              2.04362503,
+              2.04351374,
+              2.03668062
+            ],
+            "library": [
+              3.8754581473767757,
+              3.905083052814007,
+              3.9034998044371605,
+              3.920708317309618,
+              3.920209128409624
+            ]
+          },
+          "shape": "large",
+          "task": "reduce_sum"
+        },
+        {
+          "best_strategy": "random",
+          "best_variant": {
+            "cflags": [],
+            "knobs": {
+              "LOOP_ORDER": 1,
+              "PRAGMA_VECTORIZE": 0,
+              "TILE_K": 32,
+              "TILE_M": 32,
+              "TILE_N": 16,
+              "UNROLL": 4,
+              "USE_RESTRICT": 0
+            },
+            "provenance": "random"
+          },
+          "best_vs_default": 1.9933960742338803,
+          "best_vs_handwritten": 0.5210160408539376,
+          "best_vs_library": 0.02186014323863227,
+          "library_name": "numpy.matmul (BLAS)",
+          "ms": {
+            "best_found": 1.13984019,
+            "default": 2.27215296,
+            "handwritten": 0.593875023,
+            "library": 0.02491706982254982
+          },
+          "ms_rounds": {
+            "best_found": [
+              1.13984019,
+              1.13778468,
+              1.14475004,
+              1.16654167,
+              1.13936118
+            ],
+            "default": [
+              2.27398596,
+              2.27215296,
+              2.27075008,
+              2.2748614,
+              2.26894471
+            ],
+            "handwritten": [
+              0.59444583,
+              0.593204559,
+              0.593875023,
+              0.594604202,
+              0.59304924
+            ],
+            "library": [
+              0.14141667634248734,
+              0.024915672838687897,
+              0.02504093572497368,
+              0.02491706982254982,
+              0.02483278512954712
+            ]
+          },
+          "shape": "small",
+          "task": "sgemm_tiled"
+        },
+        {
+          "best_strategy": "random",
+          "best_variant": {
+            "cflags": [],
+            "knobs": {
+              "LOOP_ORDER": 1,
+              "PRAGMA_VECTORIZE": 1,
+              "TILE_K": 16,
+              "TILE_M": 64,
+              "TILE_N": 16,
+              "UNROLL": 4,
+              "USE_RESTRICT": 1
+            },
+            "provenance": "random"
+          },
+          "best_vs_default": 2.3838926526321105,
+          "best_vs_handwritten": 0.7710170966963614,
+          "best_vs_library": 0.020166901637181007,
+          "library_name": "numpy.matmul (BLAS)",
+          "ms": {
+            "best_found": 35.958292,
+            "default": 85.7207081,
+            "handwritten": 27.7244579,
+            "library": 0.7251673378050327
+          },
+          "ms_rounds": {
+            "best_found": [
+              35.958292,
+              35.9224998,
+              36.0012911,
+              35.9744169,
+              35.8921252
+            ],
+            "default": [
+              85.8400827,
+              85.7207081,
+              83.5220004,
+              83.2304168,
+              85.8072503
+            ],
+            "handwritten": [
+              27.7244579,
+              29.6087917,
+              27.8657502,
+              27.708625,
+              27.705167
+            ],
+            "library": [
+              0.7523340173065662,
+              0.7157083600759506,
+              0.7251673378050327,
+              0.7253331132233143,
+              0.7210420444607735
+            ]
+          },
+          "shape": "large",
+          "task": "sgemm_tiled"
+        },
+        {
+          "best_strategy": "evolution",
+          "best_variant": {
+            "cflags": [],
+            "knobs": {
+              "PRAGMA_VECTORIZE": 0,
+              "TWO_PASS": 0,
+              "UNROLL": 8,
+              "USE_RESTRICT": 1
+            },
+            "provenance": "evolution"
+          },
+          "best_vs_default": 1.0042420808335901,
+          "best_vs_handwritten": 0.2931576038437731,
+          "best_vs_library": 0.6888808835271685,
+          "library_name": "numpy softmax",
+          "ms": {
+            "best_found": 1.32110401,
+            "default": 1.32670824,
+            "handwritten": 0.387291686,
+            "library": 0.9100832976400852
+          },
+          "ms_rounds": {
+            "best_found": [
+              1.32110401,
+              1.32173952,
+              1.32062507,
+              1.31832296,
+              1.32465619
+            ],
+            "default": [
+              1.3446043,
+              1.33226044,
+              1.32532301,
+              1.31713541,
+              1.32670824
+            ],
+            "handwritten": [
+              0.387921871,
+              0.392739574,
+              0.387291686,
+              0.387223932,
+              0.387192675
+            ],
+            "library": [
+              0.9207502007484436,
+              0.9388746693730354,
+              0.9063752368092537,
+              0.9100832976400852,
+              0.9071249514818192
+            ]
+          },
+          "shape": "small",
+          "task": "softmax_rows"
+        },
+        {
+          "best_strategy": "random",
+          "best_variant": {
+            "cflags": [],
+            "knobs": {
+              "PRAGMA_VECTORIZE": 0,
+              "TWO_PASS": 0,
+              "UNROLL": 2,
+              "USE_RESTRICT": 1
+            },
+            "provenance": "random"
+          },
+          "best_vs_default": 0.9990097328888945,
+          "best_vs_handwritten": 0.28898306953962444,
+          "best_vs_library": 0.6789906665823242,
+          "library_name": "numpy softmax",
+          "ms": {
+            "best_found": 21.1635828,
+            "default": 21.1426252,
+            "handwritten": 6.11591712,
+            "library": 14.369875192642212
+          },
+          "ms_rounds": {
+            "best_found": [
+              21.1907909,
+              21.106584,
+              21.1635828,
+              21.1705407,
+              21.0524173
+            ],
+            "default": [
+              21.1993339,
+              21.1084173,
+              21.1426252,
+              21.0451251,
+              21.1729584
+            ],
+            "handwritten": [
+              6.10433286,
+              6.11591712,
+              6.1472496,
+              6.12529181,
+              6.10920927
+            ],
+            "library": [
+              14.682916924357414,
+              14.364291913807392,
+              14.369875192642212,
+              14.319040812551975,
+              14.394000172615051
+            ]
+          },
+          "shape": "large",
+          "task": "softmax_rows"
+        },
+        {
+          "best_strategy": "greedy",
+          "best_variant": {
+            "cflags": [],
+            "knobs": {
+              "ACCUMULATORS": 1,
+              "PRAGMA_VECTORIZE": 0,
+              "UNROLL": 4,
+              "USE_RESTRICT": 1
+            },
+            "provenance": "greedy:ACCUMULATORS"
+          },
+          "best_vs_default": 1.1632254389822905,
+          "best_vs_handwritten": 1.1422437141569965,
+          "best_vs_library": 1.6898055057000039,
+          "library_name": "scipy.sparse csr_matvec",
+          "ms": {
+            "best_found": 0.0369124515,
+            "default": 0.0429375026,
+            "handwritten": 0.0421630157,
+            "library": 0.062374863773584366
+          },
+          "ms_rounds": {
+            "best_found": [
+              0.0369446321,
+              0.0369124515,
+              0.0368839637,
+              0.0368917724,
+              0.0369412936
+            ],
+            "default": [
+              0.0519611339,
+              0.0428025761,
+              0.0427847681,
+              0.0429375026,
+              0.0430461683
+            ],
+            "handwritten": [
+              0.0421348069,
+              0.0421477837,
+              0.0422423404,
+              0.0421630157,
+              0.0421972443
+            ],
+            "library": [
+              0.07554097101092339,
+              0.06229104474186897,
+              0.062416307628154755,
+              0.06229197606444359,
+              0.062374863773584366
+            ]
+          },
+          "shape": "small",
+          "task": "spmv_csr"
+        },
+        {
+          "best_strategy": "mutation",
+          "best_variant": {
+            "cflags": [],
+            "knobs": {
+              "ACCUMULATORS": 1,
+              "PRAGMA_VECTORIZE": 0,
+              "UNROLL": 4,
+              "USE_RESTRICT": 1
+            },
+            "provenance": "mutation:ilp-UNROLL"
+          },
+          "best_vs_default": 1.1525324132272305,
+          "best_vs_handwritten": 1.15905067350128,
+          "best_vs_library": 1.5836702752403478,
+          "library_name": "scipy.sparse csr_matvec",
+          "ms": {
+            "best_found": 0.378971366,
+            "default": 0.436776783,
+            "handwritten": 0.439247017,
+            "library": 0.6001656875014305
+          },
+          "ms_rounds": {
+            "best_found": [
+              0.383643259,
+              0.383484381,
+              0.378156255,
+              0.378031255,
+              0.378971366
+            ],
+            "default": [
+              0.442294941,
+              0.442613083,
+              0.436776783,
+              0.434160698,
+              0.433470222
+            ],
+            "handwritten": [
+              0.439247017,
+              0.439666644,
+              0.43838092,
+              0.440214295,
+              0.438485162
+            ],
+            "library": [
+              0.598750077188015,
+              0.6001656875014305,
+              0.6014159880578518,
+              0.6016669794917107,
+              0.5982080474495888
+            ]
+          },
+          "shape": "large",
+          "task": "spmv_csr"
+        },
+        {
+          "best_strategy": "random",
+          "best_variant": {
+            "cflags": [],
+            "knobs": {
+              "BLOCK": 16,
+              "PAD": 0,
+              "PRAGMA_VECTORIZE": 1,
+              "USE_RESTRICT": 1
+            },
+            "provenance": "random"
+          },
+          "best_vs_default": 1.0327273803635015,
+          "best_vs_handwritten": 1.0278348799021477,
+          "best_vs_library": 4.102571728002779,
+          "library_name": "numpy transpose",
+          "ms": {
+            "best_found": 0.205135392,
+            "default": 0.211848936,
+            "handwritten": 0.210845311,
+            "library": 0.8415826596319675
+          },
+          "ms_rounds": {
+            "best_found": [
+              0.203296862,
+              0.200086056,
+              0.208556256,
+              0.205135392,
+              0.209002104
+            ],
+            "default": [
+              0.223173079,
+              0.224372217,
+              0.211848936,
+              0.20940887,
+              0.210359372
+            ],
+            "handwritten": [
+              0.210845311,
+              0.210924511,
+              0.210360295,
+              0.21012993,
+              0.211604172
+            ],
+            "library": [
+              0.8396250195801258,
+              0.8415826596319675,
+              0.8555827662348747,
+              0.8392082527279854,
+              0.8519589900970459
+            ]
+          },
+          "shape": "small",
+          "task": "transpose_blocked"
+        },
+        {
+          "best_strategy": "random",
+          "best_variant": {
+            "cflags": [],
+            "knobs": {
+              "BLOCK": 32,
+              "PAD": 0,
+              "PRAGMA_VECTORIZE": 1,
+              "USE_RESTRICT": 1
+            },
+            "provenance": "random"
+          },
+          "best_vs_default": 1.4281838694257494,
+          "best_vs_handwritten": 1.3282247119352784,
+          "best_vs_library": 5.813445689343619,
+          "library_name": "numpy transpose",
+          "ms": {
+            "best_found": 9.98325041,
+            "default": 14.2579172,
+            "handwritten": 13.2599999,
+            "library": 58.03708406165242
+          },
+          "ms_rounds": {
+            "best_found": [
+              9.98325041,
+              9.95833287,
+              10.807042,
+              10.0064999,
+              9.96354222
+            ],
+            "default": [
+              13.3245829,
+              14.2579172,
+              16.4489998,
+              14.0359583,
+              14.2928334
+            ],
+            "handwritten": [
+              12.7864578,
+              12.7982092,
+              14.3534997,
+              13.2599999,
+              13.3442911
+            ],
+            "library": [
+              61.9034580886364,
+              70.29354199767113,
+              52.50545823946595,
+              57.5144998729229,
+              58.03708406165242
+            ]
+          },
+          "shape": "large",
+          "task": "transpose_blocked"
+        }
+      ],
+      "seeds": [
+        0
+      ],
+      "wins_vs_handwritten": 9,
+      "wins_vs_library": 11
     }
   },
-  "generated_at": "2026-11-05T08:03:51.608009+00:00",
-  "git_sha": "714f878",
+  "generated_at": "2026-12-23T07:49:46.154717+00:00",
+  "git_sha": "71f64b8",
   "totals": {
     "compile_time_s": 216.2633369999999,
     "compiles": 402,

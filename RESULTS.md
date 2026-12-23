@@ -1,10 +1,10 @@
 # KernelAgent measured results
 
-Generated 2026-11-05T08:03:51.608009+00:00 from `results/summary.json` at git `714f878`. Every number below is produced by the code in this repository on the machine described next; nothing here is estimated or placeholder.
+Generated 2026-12-23T07:49:46.154717+00:00 from `results/summary.json` at git `71f64b8`. Every number below is produced by the code in this repository on the machine described next; nothing here is estimated or placeholder.
 
 ## Machine and backend
 
-- Machine: macOS-27.2-arm64-arm-64bit on Apple M3
+- Machine: macOS-27.2.1-arm64-arm-64bit on Apple M3
 - Cores: 8, memory: 16.0 GiB
 - Compiler: clang++ - Apple clang version 21.0.0 (clang-2100.4.1.1)
 - Backends present: nvcc=False, ncu=False, triton=False, torch=False, llm_provider=None
@@ -40,6 +40,31 @@ Solve rate counts problems whose confirmed best speedup is at least 1.05x. Geome
 | softmax_rows | 1.001 | 0.999 | 1.000 | 1.001 | 0.987 |
 | spmv_csr | 1.105 | 1.159 | 1.075 | 1.159 | 1.103 |
 | transpose_blocked | 1.209 | 1.156 | 1.116 | 1.193 | 1.178 |
+
+### Speedup against hand-written and library kernels
+
+The other tables use each task's default knobs as 1.0x. This one times the best variant found by any strategy next to a plain hand-written kernel (`handwritten.hpp`, built with `-O3 -march=native`) and the NumPy/SciPy equivalent, in 5 alternating rounds on the same inputs. Below 1.00x the best variant is slower. The C++ kernels are single-threaded; NumPy's BLAS uses whatever the platform library provides.
+
+| Task | Shape | Default ms | Best found ms | Hand-written ms | Library ms | vs default | vs hand-written | vs library |
+|---|---|---|---|---|---|---|---|---|
+| bias_relu_fused | small | 0.074 | 0.074 | 0.074 | 0.384 | 1.00x | 1.00x | 5.18x |
+| bias_relu_fused | large | 1.562 | 1.544 | 1.567 | 6.917 | 1.01x | 1.01x | 4.48x |
+| conv1d_direct | small | 0.101 | 0.070 | 0.037 | 0.027 | 1.44x | 0.52x | 0.38x |
+| conv1d_direct | large | 9.574 | 8.491 | 4.863 | 12.144 | 1.13x | 0.57x | 1.43x |
+| layernorm_fwd | small | 0.748 | 0.105 | 0.132 | 0.555 | 7.15x | 1.26x | 5.30x |
+| layernorm_fwd | large | 6.153 | 0.935 | 0.902 | 4.065 | 6.58x | 0.96x | 4.35x |
+| reduce_sum | small | 0.606 | 0.039 | 0.043 | 0.127 | 15.57x | 1.11x | 3.26x |
+| reduce_sum | large | 22.345 | 2.029 | 2.044 | 3.905 | 11.02x | 1.01x | 1.93x |
+| sgemm_tiled | small | 2.272 | 1.140 | 0.594 | 0.025 | 1.99x | 0.52x | 0.02x |
+| sgemm_tiled | large | 85.721 | 35.958 | 27.724 | 0.725 | 2.38x | 0.77x | 0.02x |
+| softmax_rows | small | 1.327 | 1.321 | 0.387 | 0.910 | 1.00x | 0.29x | 0.69x |
+| softmax_rows | large | 21.143 | 21.164 | 6.116 | 14.370 | 1.00x | 0.29x | 0.68x |
+| spmv_csr | small | 0.043 | 0.037 | 0.042 | 0.062 | 1.16x | 1.14x | 1.69x |
+| spmv_csr | large | 0.437 | 0.379 | 0.439 | 0.600 | 1.15x | 1.16x | 1.58x |
+| transpose_blocked | small | 0.212 | 0.205 | 0.211 | 0.842 | 1.03x | 1.03x | 4.10x |
+| transpose_blocked | large | 14.258 | 9.983 | 13.260 | 58.037 | 1.43x | 1.33x | 5.81x |
+
+Geomean: 2.08x vs default, 0.80x vs hand-written, 1.22x vs library. The best variant is faster than the hand-written kernel on 9 of 16 problems and faster than the library on 11 of 16. Differences of 1-2% are within run-to-run noise.
 
 ### Cost per solved problem
 

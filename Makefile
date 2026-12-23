@@ -27,6 +27,7 @@ experiments:
 	$(PY) -m experiments.exp02_ablation
 	$(PY) -m experiments.exp03_cost_model
 	$(PY) -m experiments.exp04_reliability
+	$(PY) -m experiments.exp05_speedup_context
 	$(PY) -c "from experiments.common import assemble_summary; assemble_summary()"
 
 report:

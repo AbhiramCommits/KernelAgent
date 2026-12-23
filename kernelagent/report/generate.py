@@ -263,6 +263,57 @@ def _regressions(
     return regressions
 
 
+def _context_section(exp05: dict[str, Any]) -> list[str]:
+    """Best found variant against a hand-written kernel and the library."""
+    rows = exp05.get("rows", [])
+    if not rows:
+        return []
+    means = exp05["geomean"]
+    count = len(rows)
+    table = _table(
+        [
+            "Task",
+            "Shape",
+            "Default ms",
+            "Best found ms",
+            "Hand-written ms",
+            "Library ms",
+            "vs default",
+            "vs hand-written",
+            "vs library",
+        ],
+        [
+            [row["task"], row["shape"]]
+            + [_fmt(row["ms"][key]) for key in ("default", "best_found", "handwritten", "library")]
+            + [
+                _fmt(row[key], 2) + "x"
+                for key in ("best_vs_default", "best_vs_handwritten", "best_vs_library")
+            ]
+            for row in rows
+        ],
+    )
+    return [
+        "### Speedup against hand-written and library kernels",
+        "",
+        "The other tables use each task's default knobs as 1.0x. This one times the best variant "
+        "found by any strategy next to a plain hand-written kernel (`handwritten.hpp`, built with "
+        "`-O3 -march=native`) and the NumPy/SciPy equivalent, in "
+        f"{exp05['rounds']} alternating rounds on the same inputs. Below 1.00x the best variant "
+        "is slower. The C++ kernels are single-threaded; NumPy's BLAS uses whatever the platform "
+        "library provides.",
+        "",
+        table,
+        "",
+        f"Geomean: {_fmt(means['best_vs_default'], 2)}x vs default, "
+        f"{_fmt(means['best_vs_handwritten'], 2)}x vs hand-written, "
+        f"{_fmt(means['best_vs_library'], 2)}x vs library. The best variant is faster than the "
+        f"hand-written kernel on {exp05['wins_vs_handwritten']} of {count} problems and faster "
+        f"than the library on {exp05['wins_vs_library']} of {count}. Differences of 1-2% are within "
+        "run-to-run noise.",
+        "",
+    ]
+
+
 def generate_report() -> list[Path]:
     """Write RESULTS.md, figures and results/regressions.md."""
     summary = load_summary()
@@ -271,6 +322,7 @@ def generate_report() -> list[Path]:
     exp02 = experiments.get("exp02_ablation", {})
     exp03 = experiments.get("exp03_cost_model", {})
     exp04 = experiments.get("exp04_reliability", {})
+    exp05 = experiments.get("exp05_speedup_context", {})
     environment = summary.get("environment") or probe_environment()
     totals = summary.get("totals", {})
     budgets = summary.get("budgets", {})
@@ -399,6 +451,7 @@ def generate_report() -> list[Path]:
     lines.append(_table(["Task"] + strategies, per_task_rows))
     lines.append("")
 
+    lines.extend(_context_section(exp05))
     lines.append("### Cost per solved problem")
     lines.append("")
     cost_rows = []

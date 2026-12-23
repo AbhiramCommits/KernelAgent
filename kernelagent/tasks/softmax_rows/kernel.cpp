@@ -35,6 +35,9 @@
 #define KA_UNROLL _Pragma("clang loop unroll(disable)")
 #endif
 
+#ifdef HANDWRITTEN
+#include "handwritten.hpp"
+#else
 static void softmax(int rows, int cols, const float* KA_RESTRICT x, float* KA_RESTRICT out) {
   for (int r = 0; r < rows; ++r) {
     const float* KA_RESTRICT row = x + static_cast<size_t>(r) * cols;
@@ -71,6 +74,7 @@ static void softmax(int rows, int cols, const float* KA_RESTRICT x, float* KA_RE
 #endif
   }
 }
+#endif  // HANDWRITTEN
 
 int main(int argc, char** argv) {
   ka::Args args = ka::parse_args(argc, argv);

@@ -127,7 +127,7 @@ def run_variant(args: VariantArgs) -> dict[str, Any]:
     }
 
 
-@tool("Build, run and profile one kernel variant, returning performance counters.")
+@tool("Build, run and profile one kernel variant, returning throughput metrics.")
 def profile_variant(args: VariantArgs) -> dict[str, Any]:
     """Build, check, run, profile."""
     context = _context()
