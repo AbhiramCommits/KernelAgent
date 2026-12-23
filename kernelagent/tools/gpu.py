@@ -180,7 +180,8 @@ class TritonBuilder:
                     mask=(offs_k[:, None] < k_remaining) & (offs_n[None, :] < N),
                     other=0.0,
                 )
-                acc += tl.dot(a, b)
+                # The default multiplies float32 inputs in TF32, which keeps 10 mantissa bits.
+                acc += tl.dot(a, b, allow_tf32=False)
             tl.store(
                 c_ptr + offs_m[:, None] * stride_cm + offs_n[None, :] * stride_cn,
                 acc,

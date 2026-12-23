@@ -1,21 +1,85 @@
 # KernelAgent
 
-KernelAgent is an agent loop that optimises compute kernels from **real** compiler
-diagnostics, real benchmark timings and real performance counters, together with
-the evaluation harness that proves whether the loop works. It proposes kernel
-variants (tile sizes, loop order, unrolling, vectorisation pragmas, blocking and
-compiler flags), compiles them, checks them against a NumPy reference, times them,
-reads back structured compiler remarks and profiler counters, and feeds that back
-into the next proposal. On top of the loop sits a learned cost/ranking model and an
-evolutionary search, scored head-to-head against random, greedy, model-guided and
-(optionally) LLM proposers, with an exhaustive oracle for small knob spaces.
+KernelAgent is an agent loop that optimises compute kernels from compiler
+diagnostics and measured run times, together with the evaluation harness that
+checks whether the loop works. It proposes kernel variants (tile sizes, loop order,
+unrolling, vectorisation pragmas, blocking), compiles them, checks them against a
+NumPy reference, times them, and feeds structured results into the next proposal.
+Random, greedy, mutation, evolutionary, model-guided and LLM proposers share the
+same loop, with an exhaustive oracle for small knob spaces.
 
-The default end-to-end path runs on CPU with `clang++`/`g++`, without a GPU or an
-API key, and produces real measured numbers. GPU (Triton, CUDA, Nsight Compute)
-and LLM backends are implemented and tested with fixtures, and are skipped
-automatically when unavailable.
+On an NVIDIA L4, eight trials of search make a naive CUDA matrix multiply 2.55x
+faster at the large size, and the best of all 72 variants is 2.78x faster. That is
+still 3.1x slower than `torch.matmul`. On an Apple M3, search beats the default
+C++ variants by about 2x and loses to a plain hand-written kernel on 7 of 16
+problems.
 
-## Architecture
+It uses no hardware performance counters. The "profiler" signal is computed from
+each kernel's FLOP/byte model and its measured time.
+
+## Results
+
+### CPU: Apple M3, 8 C++ kernels, 16 problems
+
+Budget 8 per search, 3 seeds. Speedups are over each task's default variant, and
+every winner is confirmed by three more measurements.
+
+| Strategy | Solved (≥ 1.05x) | Geomean | Trials to best |
+| --- | --- | --- | --- |
+| random | 75.0% | 1.835x | 3.9 |
+| greedy | 68.8% | 1.326x | 4.8 |
+| mutation | 62.5% | 2.020x | 6.5 |
+| evolution | 68.8% | **2.111x** | 5.1 |
+| guided | 68.8% | 2.096x | 5.4 |
+
+Some defaults are deliberately naive, so the default is a weak baseline. The best
+variant found by any strategy, against stronger ones:
+
+| Baseline | Geomean | Best variant is faster on |
+| --- | --- | --- |
+| task default | 2.08x | |
+| plain hand-written kernel, `-O3 -march=native` | 0.80x | 9 of 16 |
+| NumPy / SciPy | 1.22x | 11 of 16 |
+
+- It loses to the hand-written kernel on GEMM (0.52x and 0.77x), convolution
+  (0.52x and 0.57x) and softmax (0.29x).
+- It loses to the BLAS on GEMM by about 50x. Accelerate uses several cores and the
+  matrix units; these kernels use one core.
+- The learned cost model does not help. Across unseen tasks its Kendall tau is
+  0.121, and guided search needs 5.4 builds to reach its best against 3.9 for
+  random.
+- Compiler remarks add 0.558x geomean to the mutation strategy. Adding the derived
+  profile on top costs 0.075x. That is with two seeds, and it says nothing about
+  real counters.
+
+### GPU: NVIDIA L4, 2 CUDA kernels, 4 problems
+
+Budget 8 per search, 3 seeds, mean confirmed speedup over the default variant.
+"Best possible" comes from timing every legal variant.
+
+| Problem | Default | Best variant | PyTorch | Best possible | random | greedy | mutation | evolution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `sgemm_cuda` small | 0.179 ms | 0.079 ms | 0.045 ms | 2.29x | 1.96x | 1.74x | 1.73x | 1.84x |
+| `sgemm_cuda` large | 5.22 ms | 1.87 ms | 0.61 ms | 2.78x | 2.41x | 1.82x | 2.55x | 1.97x |
+| `reduce_sum_cuda` small | 0.272 ms | 0.260 ms | 0.279 ms | 1.04x | 1.04x | 1.04x | 1.04x | 1.04x |
+| `reduce_sum_cuda` large | 4.25 ms | 4.08 ms | 4.10 ms | 1.04x | 1.04x | 1.04x | 1.04x | 1.04x |
+
+- Random search has the best geomean (1.50x), ahead of mutation (1.48x), evolution
+  (1.41x) and greedy (1.36x). With spaces this small, the smarter strategies earn
+  nothing.
+- The reduction has almost nothing to tune: its best variant is 4% faster than the
+  default, about the same as PyTorch.
+- All 272 variants matched the NumPy reference.
+
+### LLM proposer: not run
+
+The LLM proposer is tested against a scripted transport and transcript replay. It has
+not run with a live model.
+
+[`RESULTS.md`](RESULTS.md) has every table, and [`docs/REPORT.md`](docs/REPORT.md)
+discusses them.
+
+## How it works
 
 ```
                     +--------------------------------------+
@@ -53,27 +117,15 @@ automatically when unavailable.
                     +--------------------------------------+
 ```
 
-### The typed tool contract
-
-The agent never sees raw shell output. `build`, `run`, `check` and `profile` each
-return a pydantic model (`BuildResult`, `RunResult`, `CheckResult`,
-`ProfileResult`) and every measurement is captured in a `Trial`. A compile error
-is a `BuildResult(ok=False)` with parsed `error:` lines, not an exception and not a
-string of shell noise. `run_subprocess` enforces hard timeouts with process-group
-kills, retries only transient failures, redacts secrets and truncates output, and
-records duration.
-
-This boundary is what makes the loop safe and auditable: a proposed compiler flag
-is checked against a whitelist before it reaches the compiler, builds are cached
-by a content hash of `(source, harness, compiler, -D macros, flags)`, and the
-ledger records the machine and git SHA for every trial. The LLM proposer exposes
-the same five operations as JSON-schema tools (`build_variant`, `run_variant`,
-`profile_variant`, `check_variant`, `submit_best`), with pydantic validation on
-every argument and a hard tool-call budget.
+The agent never sees raw shell output. `build`, `run`, `check` and `profile` return
+typed models, and a compile error is a `BuildResult(ok=False)` with parsed error
+lines. Compiler flags are checked against a whitelist, builds are cached by content
+hash, and subprocesses have hard timeouts. The LLM proposer gets the same operations
+as JSON-schema tools with a tool-call budget. See [`docs/DESIGN.md`](docs/DESIGN.md).
 
 ## Task suite
 
-Eight parameterised C++17 tasks, each with a cache-resident small shape and an
+Eight parameterised C++17 tasks for the CPU, each with a cache-resident small shape and an
 out-of-cache large shape (16 problems total). Knob spaces range from 32 to 1728
 legal variants.
 
@@ -88,13 +140,8 @@ legal variants.
 | `reduce_sum` | 1024², 2048×16384 | 4 (48) | memory-bound row reduction |
 | `bias_relu_fused` | 1024², 4096² | 4 (48) | memory-bound fused elementwise |
 
-Each task directory contains `kernel.cpp` (parameterised entirely by `-D` macros),
-`meta.yaml` (shapes, legal knobs, FLOP/byte model, tolerance), `reference.py`
-(NumPy ground truth) and shares `tasks/harness.hpp` (deterministic input
-generation, self-calibrated timing, MAD/min, checksum, JSON output). Compiler
-remarks come from real clang optimization records and `-Rpass` output; the CPU
-profiler computes achieved GFLOP/s, GB/s and arithmetic intensity against a
-measured STREAM-style bandwidth ceiling. `ncu` counters are used when present.
+Two CUDA tasks, `sgemm_cuda` (72 variants) and `reduce_sum_cuda` (64), form the GPU
+suite.
 
 ## How to run
 
@@ -102,142 +149,54 @@ measured STREAM-style bandwidth ceiling. `ncu` counters are used when present.
 python3.11 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 
-.venv/bin/kernelagent doctor        # capability table for this machine
-.venv/bin/kernelagent tasks         # task suite and knob-space sizes
-.venv/bin/kernelagent run-suite --strategy default   # baseline table, real timings
+.venv/bin/kernelagent doctor        # what this machine can run
 .venv/bin/kernelagent search --task sgemm_tiled --shape large \
-    --strategy mutation --budget 24                  # one confirmed search episode
-.venv/bin/kernelagent rank-eval --collect            # measured LOTO ranking report
-.venv/bin/kernelagent run-suite --strategy guided --budget 8 --seeds 0,1,2
-make experiments                                   # all four experiments
-make report                                        # RESULTS.md + figures + regressions
-make smoke                                         # 2 tasks, budget 4, CI smoke
+    --strategy mutation --budget 24
+make smoke                          # 2 tasks, budget 4
+make experiments && make report     # every CPU number above
+make test && make lint
 ```
 
-Tests and lint:
+On a CUDA machine with `nvcc` on `PATH`:
 
 ```bash
-make test      # pytest -q -m "not gpu and not llm"
-make lint      # ruff + mypy
+.venv/bin/pip install -e ".[gpu,dev]"
+.venv/bin/python -m pytest -m gpu
+make gpu-experiment
 ```
 
-### Enabling the optional backends
-
-GPU:
-
-```bash
-.venv/bin/pip install -e ".[gpu]"     # torch + triton
-# CUDA C++ and profiling additionally need nvcc and ncu on PATH.
-```
-
-The CPU path never imports torch or triton. `CudaBuilder` and `TritonBuilder`
-report unavailability through `is_available()`; `NcuProfiler` is selected only
-when `ncu` and a CUDA device are genuinely present. GPU tests are marked `gpu`
-and skipped otherwise.
-
-LLM:
+With an LLM:
 
 ```bash
 .venv/bin/pip install -e ".[llm]"
 export ANTHROPIC_API_KEY=...          # or OPENAI_API_KEY
-.venv/bin/kernelagent search --task conv1d_direct --shape large \
-    --strategy llm --budget 8
-# Replay a recorded transcript without any network access:
-.venv/bin/kernelagent search --task conv1d_direct --shape large \
-    --strategy llm --budget 8 --replay results/transcripts/<file>.json
+.venv/bin/kernelagent search --task conv1d_direct --shape large --strategy llm --budget 8
 ```
 
-Every live episode is written to `results/transcripts/`; replay returns the
-recorded proposal sequence with zero API calls.
+Episodes are written to `results/transcripts/` and replay without a network call
+through `--replay`.
 
-## Results
+## Validated and not validated
 
-These are measured numbers from `results/summary.json`, produced by
-`make experiments && make report` on an Apple M3 (8 cores, 16 GiB) with Apple
-clang 21.0.0. The main sweep used **budget 8** per search and **3 seeds**; the
-ablation used budget 8 and 2 seeds. Every winning variant was confirmed by three
-re-measurements; failures and ties are reported, not hidden. Full tables and the
-per-task breakdown are in [`RESULTS.md`](RESULTS.md).
+| Part | Status |
+| --- | --- |
+| CPU search, ablation, cost model, reliability | run on an Apple M3 |
+| CUDA builds, correctness and search | run on an NVIDIA L4 |
+| Triton builder | compiles, matches `torch.matmul` and benchmarks on the L4; not part of any search result |
+| Hardware counters (`ncu`) | not validated: the cloud container denies counter access (`ERR_NVGPUCTRPERM`) |
+| LLM proposer with a live model | not validated |
 
-**Scale of evidence.** 16 (task, shape) problems, **2,944 search trials** plus
-**824 exhaustive-oracle variants** (3,768 measured variants in total), 402
-cache-miss compiles, 216.3 s of compiler wall time and 1,051.1 s of search wall
-time. No GPU, `nvcc`, `ncu` or LLM API key was present.
+## Limitations
 
-| Strategy | Solve rate | Geomean | Best task | Worst task | Trials to best |
-| --- | --- | --- | --- | --- | --- |
-| random | 75.0% | 1.835x | 7.694x | 1.001x | 3.9 |
-| greedy | 68.8% | 1.326x | 1.973x | 0.999x | 4.8 |
-| mutation | 62.5% | 2.020x | 13.606x | 1.000x | 6.5 |
-| evolution | 68.8% | **2.111x** | 13.962x | 0.999x | 5.1 |
-| guided | 68.8% | 2.096x | 13.634x | 0.987x | 5.4 |
+- CPU kernels are single-threaded.
+- Search only chooses among each task's knobs. It cannot invent a schedule.
+- Budgets are small: 8 trials per search. On the 14 problems with a full
+  enumeration, the best found is 1.5% behind the best possible on average.
+- Results come from one CPU, one GPU and one compiler each.
+- Differences of 1–2% are within run-to-run noise.
 
-Solve rate is the fraction of problems with a confirmed speedup of at least
-1.05x. The large geomeans come from real schedule changes: layernorm reaches
-**7.8x** and row-reduction **17.1x** over their defaults; dense GEMM reaches
-**2.35x**; convolution, transpose and SpMV improve by 1.16–1.47x. Softmax and
-fused bias+ReLU stay at 0.99–1.05x, and the exhaustive oracle shows why (below).
+## What I learned
 
-**Learned selection.** Leave-one-task-out over 160 measured candidates gives a
-cost-model Kendall tau of **0.121**, top-1 regret **0.234** and NDCG@5 **0.721**
-(pairwise ranker: 0.100, 0.225, 0.786). This is weak generalisation, and it costs
-the guided strategy: at the same budget it needs **5.38 build requests-to-best
-versus 3.94 for random** (cache misses: 0.50 vs 1.50). The model-guided search
-still reaches 2.096x geomean, but it does **not** spend fewer compiles here. The
-mean oracle gap over 14 small-space problems is **1.5%**; softmax is effectively
-optimal in its space (oracle 0.997–0.999x), bias+ReLU small is a genuine search
-miss (oracle 1.210x vs 1.046x found), and transpose small has 7.0% headroom.
-
-**Feedback ablation.** Enabling compiler remarks on top of runtime and build
-errors adds **+0.558x geomean and +6.2 pp solve rate**. Adding profiler counters
-on top *hurts*: **−0.075x geomean and −12.5 pp solve rate** with this deterministic
-mutation policy. That is a measured negative result, not a missing run.
-
-**Cost.** Per solved problem, mutation costs 2.47 s of compilation and 12.0 s of
-wall time; random costs 5.88 s and 19.4 s; evolution 5.43 s and 17.6 s. No LLM
-tokens were spent because no API key was present.
-
-**Reliability.** 0 compile failures in 1,920 exp01 trials; a deliberately broken
-syntax probe produced a structured failure; 3/3 repair probes recovered; 3/3
-timeout probes were killed and retried (9 attempts, 0.21 s mean wall). Measurement
-noise (MAD/median) was p50 0.0084, p90 0.0408, max 0.2419. Repeating the same
-strategy/seed/budget twice changed the headline geomean by **1.43%**.
-
-**Regressions (ties/losses).** Four problems stayed below 1.05x: `softmax_rows`
-small and large (oracle: 0.999x and 0.997x — no headroom in the space),
-`bias_relu_fused` large (oracle 0.963x with 13.4% confirmation spread), and
-`bias_relu_fused` small (searched 1.046x vs oracle 1.210x — the budget missed the
-best tile/unroll combination). Full diagnoses are in
-[`results/regressions.md`](results/regressions.md).
-
-**Backends.** Triton, CUDA/nvcc and Nsight Compute are implemented behind
-`is_available()` and fixture-tested, but this machine has no GPU, nvcc or ncu, so
-they did not execute. The LLM proposer is implemented, exposed as JSON-schema
-tools, and tested fully offline via a scripted transport and transcript replay;
-there was no API key, so no live LLM number is reported. No GPU or LLM figure is
-substituted.
-
-
-## Limitations and next steps
-
-- The default path is single-threaded CPU code. It deliberately does not use
-  OpenMP or vendor BLAS, because the point is to measure the agent's schedules,
-  not a library's; the NumPy/BLAS "library reference" column is reported
-  separately and shows where the tuned kernels still lose.
-- CPU profiling is derived from the FLOP/byte model and a measured copy
-  bandwidth ceiling, not from hardware performance counters. `ncu` counters are
-  wired up but were not exercised on this machine.
-- The Triton/CUDA builders and the LLM proposer are implemented and
-  fixture-tested, but this run had no GPU, no `nvcc`/`ncu`, and no API key, so
-  they are unvalidated on hardware/against a live model here. RESULTS.md says so
-  explicitly rather than substituting numbers.
-- Leave-one-task-out ranking is hard with eight tasks and twenty measured
-  candidates per task; the cost model's absolute ranking quality is modest. More
-  candidates per problem and richer features (e.g. real ncu counters) are the
-  obvious next step.
-- Search budgets are intentionally small (a few dozen trials per problem) so the
-  full sweep finishes on a laptop. The oracle gap quantifies how much headroom
-  the small-space tasks still have.
-- The feedback ablation changes what the deterministic mutation proposer reads;
-  the LLM proposer was not run, so the ablation is not an LLM prompt-engineering
-  study.
+- TODO
+- TODO
+- TODO

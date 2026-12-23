@@ -314,6 +314,54 @@ def _context_section(exp05: dict[str, Any]) -> list[str]:
     ]
 
 
+def _gpu_section(exp06: dict[str, Any]) -> list[str]:
+    """Search results for the CUDA tasks, measured on the GPU named in exp06."""
+    problems = exp06.get("problems", [])
+    if not problems:
+        return []
+    gpu = exp06["gpu"]
+    strategies = list(exp06["geomean"])
+    table = _table(
+        ["Task", "Shape", "Variants", "Default ms", "Best ms", "PyTorch ms", "Best possible"]
+        + strategies,
+        [
+            [
+                row["task"],
+                row["shape"],
+                str(row["variants"]),
+                _fmt(row["default_ms"]),
+                _fmt(row["oracle_ms"]),
+                _fmt(row["torch_ms"]),
+                _fmt(row["oracle_speedup"], 2) + "x",
+            ]
+            + [_fmt(row["strategies"][name]["mean"], 2) + "x" for name in strategies]
+            for row in problems
+        ],
+    )
+    incorrect = sum(row["incorrect"] for row in problems)
+    evaluated = sum(row["variants"] for row in problems)
+    sources = ", ".join(f"{name} ({count})" for name, count in exp06["profile_sources"].items())
+    return [
+        "## GPU search",
+        "",
+        f"Measured on an {gpu['name']} (driver {gpu['driver']}, {gpu['nvcc']}). Each strategy gets "
+        f"{exp06['budget']} trials per search and {len(exp06['seeds'])} seeds; cells are the mean "
+        "confirmed speedup over the default variant. *Best possible* comes from timing every "
+        "legal variant, and *Best ms* is that variant's time. *PyTorch ms* is `torch.matmul` or "
+        "`torch.sum` on the same inputs.",
+        "",
+        table,
+        "",
+        "Geomean: "
+        + ", ".join(f"{name} {_fmt(exp06['geomean'][name], 2)}x" for name in strategies)
+        + f"; best possible {_fmt(exp06['oracle_geomean'], 2)}x. {evaluated - incorrect} of "
+        f"{evaluated} variants matched the NumPy reference.",
+        "",
+        f"Profile source of the search trials: {sources}.",
+        "",
+    ]
+
+
 def generate_report() -> list[Path]:
     """Write RESULTS.md, figures and results/regressions.md."""
     summary = load_summary()
@@ -323,6 +371,7 @@ def generate_report() -> list[Path]:
     exp03 = experiments.get("exp03_cost_model", {})
     exp04 = experiments.get("exp04_reliability", {})
     exp05 = experiments.get("exp05_speedup_context", {})
+    exp06 = experiments.get("exp06_gpu_search", {})
     environment = summary.get("environment") or probe_environment()
     totals = summary.get("totals", {})
     budgets = summary.get("budgets", {})
@@ -593,6 +642,7 @@ def generate_report() -> list[Path]:
         lines.append("![Predicted vs actual](figures/predicted_vs_actual.png)")
         lines.append("")
 
+    lines.extend(_gpu_section(exp06))
     lines.append("## Tool-layer reliability")
     lines.append("")
     compile_failures = exp04.get("compile_failures", {})
@@ -623,7 +673,7 @@ def generate_report() -> list[Path]:
         "",
         "Every (task, shape) whose best confirmed speedup across all strategies was below the "
         f"{config.SPEEDUP_SOLVE_THRESHOLD:.2f}x solve threshold, with the diagnosis derived from "
-        "the measured profiler counters.",
+        "the exhaustive oracle and the derived profile.",
         "",
     ]
     if regressions:
@@ -670,12 +720,18 @@ def generate_report() -> list[Path]:
 
     lines.append("## Backend coverage")
     lines.append("")
-    lines.append("- C++17 path: executed for every number above with the compiler named under Machine.")
-    lines.append(
-        "- Triton, CUDA (nvcc) and Nsight Compute (`ncu`): implemented behind `is_available()` and "
-        "unit-tested with fixtures, but not validated on hardware in this run because this machine "
-        "has no GPU, nvcc or ncu."
-    )
+    lines.append("- C++17: every number outside the GPU section.")
+    if exp06:
+        lines.append(f"- CUDA (nvcc): the GPU section, on an {exp06['gpu']['name']}.")
+    else:
+        lines.append("- CUDA (nvcc): not run.")
+    if "ncu" in exp06.get("profile_sources", {}):
+        lines.append("- Nsight Compute (`ncu`): hardware counters for the CUDA search trials.")
+    else:
+        lines.append(
+            "- Nsight Compute (`ncu`): no counters collected. Every profile in this file is "
+            "derived from the FLOP/byte model and the measured time."
+        )
     llm_note = exp01.get("llm", {}).get("note")
     lines.append(f"- LLM proposer: {llm_note}.")
     lines.append("")

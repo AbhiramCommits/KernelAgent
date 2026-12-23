@@ -6,6 +6,9 @@ elsewhere. The rest check the same code paths on a machine without a GPU.
 
 from __future__ import annotations
 
+import os
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 from kernelagent.agent.loop import run_search
@@ -65,7 +68,12 @@ def test_cuda_task_builder_rejects_flags() -> None:
 def test_every_cuda_variant_matches_the_reference(task_name: str) -> None:
     if not CudaBuilder.is_available():
         pytest.skip("nvcc not available")
-    for variant in enumerate_variants(GPU_TASKS[task_name]):
+    task = GPU_TASKS[task_name]
+    variants = enumerate_variants(task)
+    # Compile in parallel first; check_variant then finds every build in the cache.
+    with ThreadPoolExecutor(max_workers=min(16, os.cpu_count() or 1)) as pool:
+        list(pool.map(lambda variant: CudaTaskBuilder().build(task, variant), variants))
+    for variant in variants:
         trial = check_variant(task_name, "small", variant)
         assert trial.check is not None and trial.check.passed, f"{variant.key()}: {trial.error}"
 

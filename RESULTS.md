@@ -1,6 +1,6 @@
 # KernelAgent measured results
 
-Generated 2026-12-23T07:49:46.154717+00:00 from `results/summary.json` at git `71f64b8`. Every number below is produced by the code in this repository on the machine described next; nothing here is estimated or placeholder.
+Generated 2026-12-23T09:00:39.611541+00:00 from `results/summary.json` at git `c4e4bbb`. Every number below is produced by the code in this repository on the machine described next; nothing here is estimated or placeholder.
 
 ## Machine and backend
 
@@ -129,6 +129,21 @@ Oracle: 14 small-space problems enumerated, mean oracle gap 0.015. Oracle winner
 
 ![Predicted vs actual](figures/predicted_vs_actual.png)
 
+## GPU search
+
+Measured on an NVIDIA L4 (driver 595.112.07, Build cuda_12.8.r12.8/compiler.35583870_0). Each strategy gets 8 trials per search and 3 seeds; cells are the mean confirmed speedup over the default variant. *Best possible* comes from timing every legal variant, and *Best ms* is that variant's time. *PyTorch ms* is `torch.matmul` or `torch.sum` on the same inputs.
+
+| Task | Shape | Variants | Default ms | Best ms | PyTorch ms | Best possible | evolution | greedy | mutation | random |
+|---|---|---|---|---|---|---|---|---|---|---|
+| reduce_sum_cuda | small | 64 | 0.272 | 0.260 | 0.279 | 1.04x | 1.04x | 1.04x | 1.04x | 1.04x |
+| reduce_sum_cuda | large | 64 | 4.247 | 4.079 | 4.096 | 1.04x | 1.04x | 1.04x | 1.04x | 1.04x |
+| sgemm_cuda | small | 72 | 0.179 | 0.079 | 0.045 | 2.29x | 1.84x | 1.74x | 1.73x | 1.96x |
+| sgemm_cuda | large | 72 | 5.216 | 1.873 | 0.610 | 2.78x | 1.97x | 1.82x | 2.55x | 2.41x |
+
+Geomean: evolution 1.41x, greedy 1.36x, mutation 1.48x, random 1.50x; best possible 1.62x. 272 of 272 variants matched the NumPy reference.
+
+Profile source of the search trials: derived (384).
+
 ## Tool-layer reliability
 
 | Check | Result |
@@ -151,8 +166,9 @@ Full diagnosis: [`results/regressions.md`](results/regressions.md).
 
 ## Backend coverage
 
-- C++17 path: executed for every number above with the compiler named under Machine.
-- Triton, CUDA (nvcc) and Nsight Compute (`ncu`): implemented behind `is_available()` and unit-tested with fixtures, but not validated on hardware in this run because this machine has no GPU, nvcc or ncu.
+- C++17: every number outside the GPU section.
+- CUDA (nvcc): the GPU section, on an NVIDIA L4.
+- Nsight Compute (`ncu`): no counters collected. Every profile in this file is derived from the FLOP/byte model and the measured time.
 - LLM proposer: LLM proposer implemented and fixture-tested; no API key, so it did not run.
 
 ## Provenance
