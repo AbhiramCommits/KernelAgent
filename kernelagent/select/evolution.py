@@ -76,7 +76,7 @@ class EvolutionProposer:
                 if alternatives:
                     knobs[name] = self.rng.choice(alternatives)
         cflags = list(first.variant.cflags if self.rng.random() < 0.5 else second.variant.cflags)
-        if self.rng.random() < rate / 2:
+        if task.device == "cpu" and self.rng.random() < rate / 2:
             from ..config import CANDIDATE_FLAGS
 
             cflags = [self.rng.choice(CANDIDATE_FLAGS)]

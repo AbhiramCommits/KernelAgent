@@ -60,7 +60,7 @@ def sample_variant(
     for _ in range(64):
         knobs = {name: rng.choice(spec.values) for name, spec in task.knobs.items()}
         cflags: list[str] = []
-        if allow_flags and rng.random() < 0.2:
+        if allow_flags and task.device == "cpu" and rng.random() < 0.2:
             cflags = [rng.choice(FLAG_POOL)]
         variant = KernelVariant(knobs=knobs, cflags=cflags, provenance=provenance)
         if variant.key() not in tried:
@@ -131,7 +131,9 @@ class GreedyHillClimb:
                         provenance=f"greedy:{name}",
                     )
                 )
-        for flag in (None, *FLAG_POOL):
+        # The flag pool holds host-compiler flags, which mean nothing to a CUDA kernel.
+        flags = FLAG_POOL if task.device == "cpu" else []
+        for flag in (None, *flags):
             cflags = [] if flag is None else [flag]
             if cflags != list(variant.cflags):
                 neighbours.append(
@@ -329,7 +331,7 @@ class MutationProposer:
             if candidate.key() not in self.tried:
                 self._sweep_cursor = (index + 1) % len(options)
                 return candidate
-        for flag in FLAG_POOL:
+        for flag in FLAG_POOL if task.device == "cpu" else []:
             if flag not in base.cflags:
                 candidate = KernelVariant(
                     knobs=dict(base.knobs), cflags=[*base.cflags, flag], provenance="mutation:flags"

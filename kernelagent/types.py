@@ -78,6 +78,7 @@ class KernelTask(BaseModel):
     atol: float = 1e-4
     reference_module: str = "reference.py"
     kernel_file: str = "kernel.cpp"
+    device: Literal["cpu", "cuda"] = "cpu"
     notes: dict[str, Any] = Field(default_factory=dict)
 
     def shape_key(self, shape_name: str) -> Shape:

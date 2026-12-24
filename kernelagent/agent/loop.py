@@ -7,12 +7,12 @@ from collections.abc import Iterable
 
 from .. import config
 from ..eval.harness import (
-    all_tasks,
     baseline_time,
     best_trial,
     confirm_best,
     evaluate_variant,
     get_shape,
+    get_task,
 )
 from ..ledger import TrialLedger
 from ..types import Confirmation, KernelTask, KernelVariant, SearchRun, Shape, Trial
@@ -40,7 +40,9 @@ def run_search(
     repairs. A variant that does not pass the correctness gate can never become
     ``best`` and never carries a speedup.
     """
-    kernel_task = task if isinstance(task, KernelTask) else all_tasks()[task]
+    kernel_task = task if isinstance(task, KernelTask) else get_task(task)
+    if kernel_task.device != "cpu" and strategy == "guided":
+        raise ValueError("the guided strategy is trained on CPU tasks and cannot rank GPU variants")
     kernel_shape = get_shape(kernel_task, shape)
     chosen: Proposer = proposer or make_proposer(strategy, seed=seed, replay=replay)
     signals_set = frozenset(signals) if signals is not None else DEFAULT_SIGNALS

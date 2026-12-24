@@ -32,6 +32,9 @@
 #define KA_UNROLL _Pragma("clang loop unroll(disable)")
 #endif
 
+#ifdef HANDWRITTEN
+#include "handwritten.hpp"
+#else
 static void bias_relu(int rows, int cols, const float* KA_RESTRICT x,
                       const float* KA_RESTRICT bias, float* KA_RESTRICT out) {
   for (int r = 0; r < rows; ++r) {
@@ -46,6 +49,7 @@ static void bias_relu(int rows, int cols, const float* KA_RESTRICT x,
     }
   }
 }
+#endif  // HANDWRITTEN
 
 int main(int argc, char** argv) {
   ka::Args args = ka::parse_args(argc, argv);

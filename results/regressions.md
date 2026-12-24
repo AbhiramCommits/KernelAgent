@@ -1,6 +1,6 @@
 # Regressions and ties
 
-Every (task, shape) whose best confirmed speedup across all strategies was below the 1.05x solve threshold, with the diagnosis derived from the measured profiler counters.
+Every (task, shape) whose best confirmed speedup across all strategies was below the 1.05x solve threshold, with the diagnosis derived from the exhaustive oracle and the derived profile.
 
 | Task | Shape | Best strategy | Speedup | Diagnosis |
 |---|---|---|---|---|

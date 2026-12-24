@@ -49,9 +49,9 @@ def doctor() -> None:
 def tasks() -> None:
     """List the available kernel tasks."""
     try:
-        from .tasks.registry import load_tasks
+        from .eval.harness import all_tasks, gpu_tasks
 
-        loaded = load_tasks()
+        loaded = {**all_tasks(), **gpu_tasks()}
     except Exception as exc:  # pragma: no cover - only before the suite exists
         console.print(f"[yellow]no tasks available: {exc}[/yellow]")
         raise typer.Exit(0) from exc
@@ -79,18 +79,16 @@ def build_cmd(
     json_out: bool = typer.Option(False, "--json", help="Emit JSON"),
 ) -> None:
     """Compile one kernel variant."""
-    from .tasks.registry import load_tasks
-    from .tools.build import CxxBuilder
+    from .eval.harness import builder_for, get_task, parse_variant
 
-    loaded = load_tasks()
-    if task not in loaded:
+    try:
+        kernel_task = get_task(task)
+    except KeyError:
         console.print(f"[red]unknown task {task}[/red]")
-        raise typer.Exit(2)
-    kernel_task = loaded[task]
-    from .eval.harness import parse_variant
+        raise typer.Exit(2) from None
 
     chosen = parse_variant(kernel_task, variant)
-    result = CxxBuilder().build(kernel_task, chosen)
+    result = builder_for(kernel_task).build(kernel_task, chosen)
     if json_out:
         _echo_json(result.model_dump(mode="json"))
     else:
@@ -270,7 +268,7 @@ def rank_eval(
 
 @app.command()
 def experiment(
-    name: str = typer.Option(..., help="exp01_strategies|exp02_ablation|exp03_cost_model|exp04_reliability"),
+    name: str = typer.Option(..., help="exp01_strategies|exp02_ablation|exp03_cost_model|exp04_reliability|exp05_speedup_context|exp06_gpu_search"),
     json_out: bool = typer.Option(False, "--json"),
 ) -> None:
     """Run one experiment module."""

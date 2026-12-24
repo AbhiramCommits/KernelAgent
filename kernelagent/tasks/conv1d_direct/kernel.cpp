@@ -39,6 +39,9 @@
 #define KA_UNROLL _Pragma("clang loop unroll(disable)")
 #endif
 
+#ifdef HANDWRITTEN
+#include "handwritten.hpp"
+#else
 static void conv1d(int c_in, int c_out, int length, int kernel, const float* KA_RESTRICT x,
                    const float* KA_RESTRICT w, float* KA_RESTRICT out) {
   const int l_out = length - kernel + 1;
@@ -91,6 +94,7 @@ static void conv1d(int c_in, int c_out, int length, int kernel, const float* KA_
   }
 #endif
 }
+#endif  // HANDWRITTEN
 
 int main(int argc, char** argv) {
   ka::Args args = ka::parse_args(argc, argv);

@@ -2,7 +2,7 @@
 
 ## 1. Setup
 
-All experiments run through `make experiments`, which executes `exp01`–`exp04` in
+All experiments run through `make experiments`, which executes `exp01`–`exp05` in
 order and then assembles `results/summary.json`. Every search uses the same
 `AgentLoop`, the same typed tool layer, the same task suite and the same machine.
 The machine, compiler, git SHA and environment fingerprint are embedded in
@@ -62,7 +62,7 @@ to solve `transpose_blocked` small, which the other strategies miss by 1–4%; i
 pays for that with a much lower geomean. Evolution, guided and mutation solve
 68.8%, and greedy 68.8%.
 
-The geomean is dominated by two genuine schedule wins:
+The geomean is dominated by two schedule wins:
 
 - `layernorm_fwd`: **7.8x** small and **7.1–7.6x** large. The default does three
   scalar reduction passes; the winners combine `TWO_PASS=1`, multiple
@@ -101,7 +101,7 @@ but the distribution matters:
   this knob space; the default is effectively optimal. This is why softmax is a
   regression rather than a search failure.
 - `bias_relu_fused` small: oracle 1.210x versus 1.046x found (12.9% gap). Here
-  the search genuinely missed a better tile/unroll combination within budget.
+  the search missed a better tile/unroll combination within budget.
 - `transpose_blocked` small: oracle 1.134x versus 1.055x found (7.0% gap).
 - On ten problems the confirmed best found matched or exceeded the confirmed
   oracle within noise.
@@ -119,11 +119,11 @@ With the deterministic mutation proposer and two seeds:
 - adding `compiler_remarks`: **+6.2 pp solve rate, +0.558x geomean**. This is the
   largest measured benefit from a feedback signal; the proposer uses the real
   missed-vectorisation reasons to change the vectorisation/loop-order decisions.
-- adding `profile_counters` on top: **−12.5 pp solve rate, −0.075x geomean**. The
+- adding `profile_counters` (derived values, not hardware counters) on top: **−12.5 pp solve rate, −0.075x geomean**. The
   bandwidth-driven mutation rule raises blocking on problems where that is not the
   bottleneck, and the extra signal changes the proposal sequence enough to lose
   two solves. With only two seeds this negative delta is itself uncertain, but it
-  is a real measured outcome of this policy and is reported as such.
+  is what this policy did.
 
 ### Reliability and variance
 
@@ -172,7 +172,7 @@ while the 2–17x wins are far outside it.
 - **Noise.** The harness self-calibrates to roughly 6 ms per timed sample and
   reports MAD/median. The runner re-runs once when MAD/median exceeds 0.15.
   `exp04` reports the observed distribution and a fixed-seed rerun; the rerun is
-  the honest estimate of the headline metric's run-to-run variance.
+  the estimate of the headline metric's run-to-run variance.
 - **Slow variants.** A bad schedule (e.g. an axpy convolution order with too many
   passes over a large tensor) can be tens of times slower than the baseline. This
   is a real property of the space, not a measurement artifact; it also means
@@ -198,13 +198,15 @@ while the 2–17x wins are far outside it.
   headroom for the small-space tasks; large spaces have no oracle.
 - **Derived CPU counters.** Achieved GFLOP/s and bandwidth percentages are model
   based (FLOP/byte model plus a measured copy bandwidth ceiling), not hardware
-  counters. They are labelled `source=derived` throughout; ncu is the only path
-  that produces hardware counters.
+  counters. They are labelled `source=derived` throughout. No result in this
+  report uses hardware counters: `ncu` runs on the GPU machine, but the container
+  denies access to them (`ERR_NVGPUCTRPERM`).
 - **Library comparisons.** NumPy/BLAS timings are a separate column and are not
   the scoring baseline. BLAS is multi-threaded while the C++ kernels are
   single-threaded, so the comparison is intentionally unfavourable to the agent.
-- **LLM and GPU backends.** No API key, GPU, nvcc or ncu was present. Those paths
-  were exercised only by offline fixtures and unit tests; they are not part of
-  any measured claim in RESULTS.md.
+- **LLM proposer.** It has only run against a scripted transport and transcript
+  replay. No result here involves a live model.
+- **One GPU, two kernels.** The GPU section covers a dense matmul and a row
+  reduction on one card.
 - **LLM ablation.** The feedback ablation uses the deterministic mutation
   proposer, so it measures the value of the signal schema, not prompt quality.

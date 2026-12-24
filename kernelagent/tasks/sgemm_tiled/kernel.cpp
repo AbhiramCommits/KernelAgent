@@ -45,6 +45,9 @@
 #define KA_UNROLL _Pragma("clang loop unroll(disable)")
 #endif
 
+#ifdef HANDWRITTEN
+#include "handwritten.hpp"
+#else
 static void sgemm(int M, int N, int K, const float* KA_RESTRICT A,
                   const float* KA_RESTRICT B, float* KA_RESTRICT C) {
 #if LOOP_ORDER == 0
@@ -92,6 +95,7 @@ static void sgemm(int M, int N, int K, const float* KA_RESTRICT A,
   }
 #endif
 }
+#endif  // HANDWRITTEN
 
 int main(int argc, char** argv) {
   ka::Args args = ka::parse_args(argc, argv);

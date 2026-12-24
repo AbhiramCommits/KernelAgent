@@ -1,4 +1,4 @@
-.PHONY: setup lint test smoke experiments report clean format
+.PHONY: setup lint test smoke experiments gpu-experiment report clean format
 
 VENV := .venv
 # Use the project virtualenv when `make setup` has created one; otherwise fall
@@ -27,6 +27,12 @@ experiments:
 	$(PY) -m experiments.exp02_ablation
 	$(PY) -m experiments.exp03_cost_model
 	$(PY) -m experiments.exp04_reliability
+	$(PY) -m experiments.exp05_speedup_context
+	$(PY) -c "from experiments.common import assemble_summary; assemble_summary()"
+
+# Needs an NVIDIA GPU with nvcc on PATH; run `make report` afterwards.
+gpu-experiment:
+	$(PY) -m experiments.exp06_gpu_search
 	$(PY) -c "from experiments.common import assemble_summary; assemble_summary()"
 
 report:

@@ -15,9 +15,15 @@ import numpy as np
 
 from .. import config
 from ..ledger import TrialLedger
-from ..tasks.registry import default_variant, load_tasks, variant_from_knobs
+from ..tasks.registry import (
+    default_variant,
+    load_gpu_tasks,
+    load_tasks,
+    variant_from_knobs,
+)
 from ..tools.build import CxxBuilder
 from ..tools.checker import CorrectnessChecker
+from ..tools.gpu import CudaTaskBuilder
 from ..tools.profiler import profile_binary
 from ..tools.runner import BenchRunner, RunnerError
 from ..types import (
@@ -33,21 +39,35 @@ from ..types import (
 from ..workload import flops_for
 
 _TASK_CACHE: dict[str, KernelTask] = {}
+_GPU_TASK_CACHE: dict[str, KernelTask] = {}
 _BASELINES: dict[tuple[str, str], float] = {}
 _BASELINE_TRIALS: dict[tuple[str, str], Trial] = {}
 
 
 def all_tasks() -> dict[str, KernelTask]:
-    """Load (and memoise) the task suite."""
+    """Load (and memoise) the CPU task suite."""
     global _TASK_CACHE
     if not _TASK_CACHE:
         _TASK_CACHE = load_tasks()
     return _TASK_CACHE
 
 
+def gpu_tasks() -> dict[str, KernelTask]:
+    """Load (and memoise) the CUDA tasks."""
+    global _GPU_TASK_CACHE
+    if not _GPU_TASK_CACHE:
+        _GPU_TASK_CACHE = load_gpu_tasks()
+    return _GPU_TASK_CACHE
+
+
+def builder_for(task: KernelTask) -> CxxBuilder | CudaTaskBuilder:
+    """The builder that compiles this task's kernels."""
+    return CudaTaskBuilder() if task.device == "cuda" else CxxBuilder()
+
+
 def get_task(name: str) -> KernelTask:
-    """Task by name with a clear error."""
-    tasks = all_tasks()
+    """CPU or CUDA task by name with a clear error."""
+    tasks = {**all_tasks(), **gpu_tasks()}
     if name not in tasks:
         raise KeyError(f"unknown task {name!r}; available={sorted(tasks)}")
     return tasks[name]
@@ -97,7 +117,7 @@ def evaluate_variant(
     reps: int = config.DEFAULT_REPS,
     warmup: int = config.DEFAULT_WARMUP,
     do_profile: bool = True,
-    builder: CxxBuilder | None = None,
+    builder: CxxBuilder | CudaTaskBuilder | None = None,
     runner: BenchRunner | None = None,
     checker: CorrectnessChecker | None = None,
     baseline_ms: float | None = None,
@@ -109,7 +129,7 @@ def evaluate_variant(
     """
     started = time.perf_counter()
     trial_id = uuid.uuid4().hex[:12]
-    builder = builder or CxxBuilder()
+    builder = builder or builder_for(task)
     runner = runner or BenchRunner()
     checker = checker or CorrectnessChecker(task)
 
@@ -175,7 +195,7 @@ def baseline_time(
     key = (task.name, shape.key())
     if key in _BASELINES:
         return _BASELINES[key]
-    builder = CxxBuilder()
+    builder = builder_for(task)
     variant = default_variant(task)
     build = builder.build(task, variant)
     if not build.ok or build.binary is None:
@@ -254,7 +274,7 @@ def check_variant(task_name: str, shape_name: str, variant_spec: Any) -> Trial:
     task = get_task(task_name)
     shape = get_shape(task, shape_name)
     variant = parse_variant(task, variant_spec)
-    build = CxxBuilder().build(task, variant)
+    build = builder_for(task).build(task, variant)
     trial = Trial(
         trial_id=uuid.uuid4().hex[:12],
         task=task.name,

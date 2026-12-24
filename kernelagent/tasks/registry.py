@@ -10,7 +10,7 @@ from types import ModuleType
 
 import yaml
 
-from ..config import TASKS_DIR
+from ..config import GPU_TASKS_DIR, TASKS_DIR
 from ..types import KernelTask, KernelVariant, KnobSpec, Shape
 
 
@@ -45,6 +45,7 @@ def load_tasks(root: Path | None = None) -> dict[str, KernelTask]:
             rtol=float(raw.get("rtol", 1e-4)),
             atol=float(raw.get("atol", 1e-4)),
             kernel_file=raw.get("kernel", "kernel.cpp"),
+            device=raw.get("device", "cpu"),
             notes={**raw.get("notes", {}), "character": raw.get("character", "")},
         )
         validate_task(task)
@@ -54,6 +55,12 @@ def load_tasks(root: Path | None = None) -> dict[str, KernelTask]:
     if not tasks:
         raise FileNotFoundError(f"no tasks found under {base}")
     return tasks
+
+
+def load_gpu_tasks() -> dict[str, KernelTask]:
+    """Load the CUDA tasks. They are kept out of ``load_tasks`` so the CPU suite,
+    its feature schema and its published numbers do not depend on them."""
+    return load_tasks(GPU_TASKS_DIR)
 
 
 def validate_task(task: KernelTask) -> None:

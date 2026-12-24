@@ -7,6 +7,7 @@ never constructed by the default path.
 
 from __future__ import annotations
 
+import functools
 import importlib.util
 import shutil
 import time
@@ -14,21 +15,29 @@ from pathlib import Path
 from typing import Any
 
 from .. import config
-from ..types import BuildResult, KernelVariant
-from .base import content_hash, run_subprocess
+from ..types import BuildResult, KernelTask, KernelVariant
+from .base import DiskCache, content_hash, run_subprocess
 from .diagnostics import parse_ptxas_verbose, parse_triton_log
 
-DEFAULT_CUDA_ARCH = "sm_80"
+FALLBACK_CUDA_ARCH = "sm_80"
+
+
+def detect_cuda_arch() -> str:
+    """The first visible GPU's architecture, e.g. ``sm_89``."""
+    result = run_subprocess(
+        ["nvidia-smi", "--query-gpu=compute_cap", "--format=csv,noheader"], timeout_s=15, retries=0
+    )
+    lines = result.stdout.split() if result.ok else []
+    return f"sm_{lines[0].replace('.', '')}" if lines else FALLBACK_CUDA_ARCH
 
 
 class CudaBuilder:
-    """Compile a CUDA C++ source with ``nvcc -Xptxas -v``."""
+    """Compile a CUDA C++ source with ``nvcc -Xptxas -v``, caching by content."""
 
     def __init__(self, arch: str | None = None, cache_dir: Path | None = None) -> None:
         self.nvcc = shutil.which("nvcc")
-        self.arch = arch or DEFAULT_CUDA_ARCH
-        self.cache_dir = Path(cache_dir) if cache_dir else config.CACHE_DIR / "cuda"
-        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        self.arch = arch or detect_cuda_arch()
+        self.cache = DiskCache(cache_dir or config.CACHE_DIR / "cuda")
 
     @staticmethod
     def is_available() -> bool:
@@ -40,36 +49,75 @@ class CudaBuilder:
         source: str | Path,
         knobs: dict[str, int | str] | None = None,
         cflags: list[str] | None = None,
+        headers: list[Path] | None = None,
     ) -> BuildResult:
-        """Compile ``source`` and return ptxas register/spill diagnostics."""
+        """Compile ``source`` and return ptxas register/spill diagnostics.
+
+        ``headers`` only feed the cache key, so editing one forces a rebuild.
+        """
         if not self.is_available():
             return BuildResult(ok=False, error="nvcc is not available")
         source_path = Path(source)
         if not source_path.exists():
             return BuildResult(ok=False, error=f"source not found: {source_path}")
-        knobs = knobs or {}
-        defines = [f"-D{k}={v}" for k, v in sorted(knobs.items())]
-        flags = ["-std=c++17", "-O3", "-Xptxas", "-v", f"-arch={self.arch}"] + list(cflags or [])
-        key = content_hash(
-            [source_path.read_text(encoding="utf-8"), " ".join(defines + flags), self.arch]
-        )
-        binary = self.cache_dir / key[:2] / f"{key}.out"
-        binary.parent.mkdir(parents=True, exist_ok=True)
-        cmd = [self.nvcc or "nvcc", *flags, *defines, str(source_path), "-o", str(binary)]
+        defines = [f"-D{k}={v}" for k, v in sorted((knobs or {}).items())]
+        flags = ["-std=c++17", "-O3", "-Xptxas", "-v", f"-arch={self.arch}", *(cflags or [])]
+        texts = [path.read_text(encoding="utf-8") for path in [source_path, *(headers or [])]]
+        nvcc = self.nvcc or "nvcc"
+        key = content_hash([nvcc_version(nvcc), *texts, " ".join(defines + flags)])
+        entry = self.cache.entry(key)
+        binary, meta_path = entry / "kernel", entry / "build.json"
+        if binary.exists() and (meta := self.cache.read_json(meta_path)):
+            return BuildResult.model_validate({**meta, "cached": True})
+
+        cmd = [nvcc, *flags, *defines, str(source_path), "-o", str(binary)]
         started = time.perf_counter()
         result = run_subprocess(cmd, timeout_s=config.COMPILE_TIMEOUT_S, retries=0)
         elapsed = time.perf_counter() - started
-        diagnostics = parse_ptxas_verbose(result.stderr)
-        return BuildResult(
-            ok=result.ok and binary.exists(),
+        ok = result.ok and binary.exists()
+        # nvcc prints the ptxas report on stdout or stderr depending on version.
+        diagnostics = parse_ptxas_verbose(result.stderr + "\n" + result.stdout)
+        errors = [line.strip() for line in result.stderr.splitlines() if "error" in line.lower()]
+        if errors and not ok:
+            diagnostics["compile_errors"] = errors[:12]
+        build = BuildResult(
+            ok=ok,
             compile_time_s=round(elapsed, 6),
-            binary=str(binary) if result.ok else None,
+            binary=str(binary) if ok else None,
             diagnostics=diagnostics,
             raw_stderr=result.stderr,
             source_hash=key,
             command=cmd,
-            error=None if result.ok else (result.error or "nvcc failed"),
+            error=None if ok else (result.error or "nvcc failed"),
         )
+        if ok:
+            self.cache.write_json(meta_path, build.model_dump(mode="json"))
+        return build
+
+
+@functools.lru_cache(maxsize=4)
+def nvcc_version(nvcc: str) -> str:
+    """nvcc's version banner, used in the build cache key."""
+    return run_subprocess([nvcc, "--version"], timeout_s=15, retries=0).stdout
+
+
+class CudaTaskBuilder:
+    """Builds CUDA kernel tasks through the interface the search loop expects."""
+
+    def __init__(self) -> None:
+        self._builder = CudaBuilder()
+
+    def build(self, task: KernelTask, variant: KernelVariant, force: bool = False) -> BuildResult:
+        """Compile ``task`` with ``variant`` knobs, or return a cached binary."""
+        if variant.cflags:
+            message = f"cflags not allowed for CUDA tasks: {variant.cflags}"
+            return BuildResult(ok=False, error=message, raw_stderr=message)
+        directory = Path(task.directory)
+        headers = [
+            directory.parent / "harness_cuda.hpp",
+            directory.parent.parent / "tasks" / "harness.hpp",
+        ]
+        return self._builder.build(directory / task.kernel_file, variant.knobs, headers=headers)
 
 
 class TritonBuilder:
@@ -132,7 +180,8 @@ class TritonBuilder:
                     mask=(offs_k[:, None] < k_remaining) & (offs_n[None, :] < N),
                     other=0.0,
                 )
-                acc += tl.dot(a, b)
+                # The default multiplies float32 inputs in TF32, which keeps 10 mantissa bits.
+                acc += tl.dot(a, b, allow_tf32=False)
             tl.store(
                 c_ptr + offs_m[:, None] * stride_cm + offs_n[None, :] * stride_cn,
                 acc,
@@ -166,77 +215,39 @@ class TritonBuilder:
         num_warps = int(variant.knobs.get("NUM_WARPS", 4))
         num_stages = int(variant.knobs.get("NUM_STAGES", 3))
         grid = (triton.cdiv(m, block_m), triton.cdiv(n, block_n))
+        args = (a, b, c, m, n, k, *a.stride(), *b.stride(), *c.stride())
+        options = {
+            "BLOCK_M": block_m,
+            "BLOCK_N": block_n,
+            "BLOCK_K": block_k,
+            "num_warps": num_warps,
+            "num_stages": num_stages,
+        }
+        started = time.perf_counter()
         try:
-            compiled = kernel.warmup(
-                a,
-                b,
-                c,
-                m,
-                n,
-                k,
-                a.stride(0),
-                a.stride(1),
-                b.stride(0),
-                b.stride(1),
-                c.stride(0),
-                c.stride(1),
-                BLOCK_M=block_m,
-                BLOCK_N=block_n,
-                BLOCK_K=block_k,
-                grid=(1,),
-                num_warps=num_warps,
-                num_stages=num_stages,
-            )
+            # Launching compiles the kernel and returns the compiled object.
+            compiled = kernel[grid](*args, **options)
+            torch.cuda.synchronize()
         except Exception as exc:  # pragma: no cover - requires GPU
             return BuildResult(ok=False, error=f"Triton compile failed: {exc}")
-        try:
-            compiled._init_handles()  # type: ignore[attr-defined]
-        except Exception:
-            pass
+        compile_time = time.perf_counter() - started
         self._compiled = compiled
-        kernel[grid](
-            a,
-            b,
-            c,
-            m,
-            n,
-            k,
-            a.stride(0),
-            a.stride(1),
-            b.stride(0),
-            b.stride(1),
-            c.stride(0),
-            c.stride(1),
-            BLOCK_M=block_m,
-            BLOCK_N=block_n,
-            BLOCK_K=block_k,
-            num_warps=num_warps,
-            num_stages=num_stages,
-        )
-        torch.cuda.synchronize()
+
+        expected = a @ b
+        max_abs_err = float((c - expected).abs().max())
+        if not torch.allclose(c, expected, rtol=1e-3, atol=1e-2):
+            return BuildResult(
+                ok=False,
+                compile_time_s=round(compile_time, 6),
+                diagnostics={"source": "triton", "max_abs_err": max_abs_err},
+                error=f"Triton result differs from torch.matmul: max_abs_err={max_abs_err:.4g}",
+            )
+
         timings = []
         for _ in range(10):
             torch.cuda.synchronize()
             started = time.perf_counter()
-            kernel[grid](
-                a,
-                b,
-                c,
-                m,
-                n,
-                k,
-                a.stride(0),
-                a.stride(1),
-                b.stride(0),
-                b.stride(1),
-                c.stride(0),
-                c.stride(1),
-                BLOCK_M=block_m,
-                BLOCK_N=block_n,
-                BLOCK_K=block_k,
-                num_warps=num_warps,
-                num_stages=num_stages,
-            )
+            kernel[grid](*args, **options)
             torch.cuda.synchronize()
             timings.append((time.perf_counter() - started) * 1000.0)
         timings.sort()
@@ -253,10 +264,11 @@ class TritonBuilder:
             "gpu_ms_min": timings[0],
             "num_warps": num_warps,
             "num_stages": num_stages,
+            "max_abs_err": max_abs_err,
         }
         return BuildResult(
             ok=True,
-            compile_time_s=0.0,
+            compile_time_s=round(compile_time, 6),
             binary=None,
             diagnostics=diagnostics,
             command=[],

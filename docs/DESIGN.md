@@ -113,8 +113,10 @@ Compiler diagnostics come from three real sources:
 a **measured** STREAM-style copy bandwidth ceiling for the same working-set size,
 and reports achieved GFLOP/s, GB/s, arithmetic intensity and the fraction of the
 measured ceiling. `ProfileResult.source` is `"derived"` or `"ncu"`; the report
-never presents derived numbers as hardware counters. `NcuProfiler` runs real
-`ncu --csv` and normalises occupancy, DRAM/SM throughput and warp-stall reasons.
+never presents derived numbers as hardware counters. `NcuProfiler` runs
+`ncu --csv` and normalises occupancy, DRAM/SM throughput and warp-stall reasons. It
+needs access to the GPU's performance counters, which containers often deny; the
+loop then falls back to the derived profile.
 
 ## 4. Feedback schema and ablation
 
@@ -192,15 +194,16 @@ Triton and CUDA builders are implemented behind `is_available()`, import their
 dependencies lazily and are unit-tested with parser fixtures. The LLM proposer
 supports Anthropic and OpenAI transports plus an offline `ScriptedTransport` and
 transcript replay. On a CPU-only machine without API keys, none of these paths is
-entered by the default CLI, and the report states that they were not validated on
-hardware.
+entered by the default CLI. The CUDA and Triton builders have run on an NVIDIA L4
+(`pytest -m gpu` and `experiments/exp06_gpu_search.py`); the LLM transports have not
+run against a live model.
 
-## 8. Reproducibility and evidence
+## 8. Reproducibility
 
 Every trial is appended to `results/trials.jsonl` with a run id, git SHA and
 environment fingerprint. Experiment runs write per-trial JSONL plus a JSON
 summary. `kernelagent report` reads only those JSON files, so RESULTS.md cannot
 contain a number that was not measured. `results/regressions.md` is generated
 from the same data and lists every problem whose best confirmed speedup stayed
-below the 1.05x solve threshold, with the diagnosis derived from measured
-profiler counters.
+below the 1.05x solve threshold, with a diagnosis from the oracle and
+the derived profile.

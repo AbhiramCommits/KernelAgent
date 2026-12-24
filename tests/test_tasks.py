@@ -88,3 +88,13 @@ def test_metrics() -> None:
     assert solve_rate(trials) == pytest.approx(1 / 4)
     assert geomean_speedup(trials) == pytest.approx((0.9 * 1.0 * 2.0) ** (1 / 3))
     assert compile_time_total(trials) == pytest.approx(2.0)
+
+
+@pytest.mark.parametrize("task_name", sorted(TASKS))
+def test_handwritten_baseline_matches_reference(task_name: str) -> None:
+    task = TASKS[task_name]
+    builder = CxxBuilder(extra_flags=["-march=native", "-DHANDWRITTEN=1"])
+    build = builder.build(task, task.default_variant(), force=True)
+    assert build.ok and build.binary is not None, build.raw_stderr
+    check = CorrectnessChecker(task).check(task.shapes["small"], build.binary)
+    assert check.passed, check.message

@@ -16,6 +16,7 @@ CACHE_DIR = Path(os.environ.get("KA_CACHE_DIR", ROOT / ".kacache"))
 RESULTS_DIR = Path(os.environ.get("KA_RESULTS_DIR", ROOT / "results"))
 FIGURES_DIR = Path(os.environ.get("KA_FIGURES_DIR", ROOT / "figures"))
 TASKS_DIR = Path(__file__).resolve().parent / "tasks"
+GPU_TASKS_DIR = Path(__file__).resolve().parent / "gpu_tasks"
 TRANSCRIPTS_DIR = RESULTS_DIR / "transcripts"
 BUILD_DIR = CACHE_DIR / "build"
 RANK_DATASET = RESULTS_DIR / "rank_dataset.jsonl"
