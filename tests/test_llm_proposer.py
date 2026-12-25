@@ -127,3 +127,20 @@ def test_replay_transcript_is_plain_json(tmp_path: Path) -> None:
     proposals = proposer.propose(_task(), _task().shapes["small"], [], "")
     assert proposals[0].knobs == _task().default_knobs
     assert proposer.tokens == 42
+
+
+def test_propose_only_offers_one_tool_and_counts_tokens(tmp_path: Path) -> None:
+    class Recorder(ScriptedTransport):
+        def complete(self, system, messages, tools):  # type: ignore[no-untyped-def]
+            self.names = [tool["name"] for tool in tools]
+            return super().complete(system, messages, tools)
+
+    task = _task()
+    transport = Recorder(_responses())
+    agent = ToolAgent(task, task.shapes["small"], transport, max_tool_calls=4, propose_only=True)
+    variant, transcript = agent.run("no trials yet", [])
+    assert transport.names == ["submit_best"]
+    # The scripted build_variant call is refused: the model may not time variants off the books.
+    assert "unknown tool" in transcript["tool_calls"][0]["result"]["error"]
+    assert variant is not None
+    assert (transcript["input_tokens"], transcript["output_tokens"]) == (180, 30)

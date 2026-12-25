@@ -245,14 +245,14 @@ def tool(description: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]
             hints = get_type_hints(fn)
         except Exception:
             hints = {}
+        input_schema: dict[str, Any] | None = None
         properties: dict[str, Any] = {}
         required: list[str] = []
         for name, parameter in signature.parameters.items():
             annotation = hints.get(name, parameter.annotation)
             if inspect.isclass(annotation) and issubclass(annotation, BaseModel):
-                schema = annotation.model_json_schema()
-                properties[name] = schema
-                required.append(name)
+                # The model sends the argument model's own fields, not {"args": {...}}.
+                input_schema = annotation.model_json_schema()
             elif annotation in (int, float, str, bool):
                 properties[name] = {"type": {int: "integer", float: "number", str: "string", bool: "boolean"}[annotation]}
                 if parameter.default is inspect.Parameter.empty:
@@ -260,7 +260,8 @@ def tool(description: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]
         schema = {
             "name": fn.__name__,
             "description": description,
-            "input_schema": {
+            "input_schema": input_schema
+            or {
                 "type": "object",
                 "properties": properties,
                 "required": required,

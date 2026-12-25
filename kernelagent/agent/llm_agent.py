@@ -11,6 +11,8 @@ from __future__ import annotations
 import contextvars
 import json
 import os
+import shlex
+import subprocess
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -183,6 +185,8 @@ class ToolCall:
     id: str
     name: str
     arguments: dict[str, Any]
+    # Provider fields that must come back unchanged, such as Gemini's thought signature.
+    extra: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -249,12 +253,18 @@ class AnthropicTransport:
 
 
 class OpenAITransport:
-    """OpenAI chat-completions adapter (lazy import)."""
+    """Adapter for OpenAI and every server that speaks its chat format (lazy import).
 
-    def __init__(self, model: str, max_tokens: int = 2048) -> None:
+    ``OPENAI_BASE_URL`` picks another server. ``KA_LLM_KEY_COMMAND`` runs a command that
+    prints a short-lived key, for example ``gcloud auth print-access-token``.
+    """
+
+    def __init__(self, model: str, max_tokens: int = 4096) -> None:
         import openai
 
-        self.client = openai.OpenAI()
+        command = os.environ.get("KA_LLM_KEY_COMMAND")
+        key = subprocess.check_output(shlex.split(command), text=True).strip() if command else None
+        self.client = openai.OpenAI(api_key=key, max_retries=6)
         self.model = model
         self.max_tokens = max_tokens
 
@@ -282,13 +292,17 @@ class OpenAITransport:
                 arguments = json.loads(call.function.arguments or "{}")
             except json.JSONDecodeError:
                 arguments = {}
-            calls.append(ToolCall(id=call.id, name=call.function.name, arguments=arguments))
+            extra = dict(call.model_extra or {})
+            calls.append(
+                ToolCall(id=call.id, name=call.function.name, arguments=arguments, extra=extra)
+            )
         usage = response.usage
         return LLMResponse(
             text=message.content or "",
             tool_calls=calls,
             input_tokens=int(usage.prompt_tokens) if usage else 0,
-            output_tokens=int(usage.completion_tokens) if usage else 0,
+            # Some servers leave reasoning tokens out of completion_tokens but still bill them.
+            output_tokens=int(usage.total_tokens - usage.prompt_tokens) if usage else 0,
         )
 
 
@@ -357,6 +371,7 @@ def _to_openai_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "content": message.get("content") or None,
                     "tool_calls": [
                         {
+                            **call.get("extra", {}),
                             "id": call["id"],
                             "type": "function",
                             "function": {
@@ -374,11 +389,20 @@ def _to_openai_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return converted
 
 
-def _system_prompt(task: KernelTask) -> str:
+def _system_prompt(task: KernelTask, propose_only: bool = False) -> str:
     knob_lines = [
         f"- {name}: legal values {spec.values} (current default {task.default_knobs[name]})"
         for name, spec in task.knobs.items()
     ]
+    if propose_only:
+        return (
+            "You are an expert performance engineer optimising a compiled kernel.\n"
+            f"Task: {task.name}. {task.description}\n"
+            "Call submit_best with one variant. It is then compiled, checked and timed, and you "
+            "see the result before the next proposal. Do not repeat a variant that was already "
+            "tried. Give every knob a legal value.\n"
+            "Knobs:\n" + "\n".join(knob_lines)
+        )
     return (
         "You are KernelAgent, an expert performance engineer optimising a compiled kernel.\n"
         f"Task: {task.name}. {task.description}\n"
@@ -408,6 +432,7 @@ class ToolAgent:
         max_tool_calls: int = 8,
         seed: int = 0,
         model: str = "unknown",
+        propose_only: bool = False,
     ) -> None:
         self.task = task
         self.shape = shape
@@ -415,7 +440,10 @@ class ToolAgent:
         self.max_tool_calls = max_tool_calls
         self.seed = seed
         self.model = model
+        self.propose_only = propose_only
         self.tokens = 0
+        self.input_tokens = 0
+        self.output_tokens = 0
         self.tool_calls: list[dict[str, Any]] = []
 
     def run(self, feedback: str, history: list[Any]) -> tuple[KernelVariant | None, dict[str, Any]]:
@@ -431,12 +459,16 @@ class ToolAgent:
         messages: list[dict[str, Any]] = [
             {"role": "user", "content": _user_prompt(self.task, self.shape, feedback, history)}
         ]
-        system = _system_prompt(self.task)
+        system = _system_prompt(self.task, self.propose_only)
+        names = {"submit_best"} if self.propose_only else set(_TOOL_BY_NAME)
+        schemas = [schema for schema in LLM_TOOL_SCHEMAS if schema["name"] in names]
         empty_streak = 0
         try:
             while len(self.tool_calls) < self.max_tool_calls and empty_streak < 2:
-                response = self.transport.complete(system, messages, LLM_TOOL_SCHEMAS)
+                response = self.transport.complete(system, messages, schemas)
                 self.tokens += response.tokens
+                self.input_tokens += response.input_tokens
+                self.output_tokens += response.output_tokens
                 if not response.tool_calls:
                     empty_streak += 1
                     messages.append({"role": "assistant", "content": response.text or ""})
@@ -453,7 +485,12 @@ class ToolAgent:
                         "role": "assistant",
                         "content": response.text,
                         "tool_calls": [
-                            {"id": call.id, "name": call.name, "arguments": call.arguments}
+                            {
+                                "id": call.id,
+                                "name": call.name,
+                                "arguments": call.arguments,
+                                "extra": call.extra,
+                            }
                             for call in response.tool_calls
                         ],
                     }
@@ -481,7 +518,7 @@ class ToolAgent:
 
     def _dispatch(self, call: ToolCall) -> dict[str, Any]:
         function = _TOOL_BY_NAME.get(call.name)
-        if function is None:
+        if function is None or (self.propose_only and call.name != "submit_best"):
             return {"error": f"unknown tool {call.name}"}
         try:
             args = VariantArgs.model_validate(call.arguments)
@@ -500,6 +537,8 @@ class ToolAgent:
             "shape": self.shape.key(),
             "model": self.model,
             "tokens": self.tokens,
+            "input_tokens": self.input_tokens,
+            "output_tokens": self.output_tokens,
             "tool_calls": self.tool_calls,
             "proposals": proposals,
             "recorded_at": datetime.now(UTC).isoformat(),
