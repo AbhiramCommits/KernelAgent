@@ -71,10 +71,45 @@ Budget 8 per search, 3 seeds, mean confirmed speedup over the default variant.
   default, about the same as PyTorch.
 - All 272 variants matched the NumPy reference.
 
-### LLM proposer: not run
+### LLM proposer: Gemini, live, on the CPU suite
 
-The LLM proposer is tested against a scripted transport and transcript replay. It has
-not run with a live model.
+The model sees the task, its knobs and the measured result of every earlier trial,
+then submits one variant. Same budget as above: 8 trials, 3 seeds. All strategies in
+a table ran in the same session on the M3.
+
+All 16 problems, 48 searches per strategy:
+
+| Strategy | Solved (≥ 1.05x) | Geomean | Trials to best | Different variants tried |
+| --- | --- | --- | --- | --- |
+| random | 65% | 1.75x | 4.4 | 8.0 of 8 |
+| evolution | 71% | 1.73x | 4.5 | 8.0 of 8 |
+| guided | **73%** | **2.05x** | 4.6 | 8.0 of 8 |
+| Gemini 3.1 Flash-Lite | 71% | 1.59x | 6.2 | 5.9 of 8 |
+
+Four problems, 12 searches per strategy, with a larger model as well:
+
+| Strategy | Solved (≥ 1.05x) | Geomean | Tokens in / out | Cost per solved search |
+| --- | --- | --- | --- | --- |
+| random | 58% | 1.98x | | |
+| evolution | 58% | 1.72x | | |
+| guided | 67% | **1.99x** | | |
+| Gemini 3.1 Flash-Lite | **75%** | 1.80x | 83k / 9k | $0.004 |
+| Gemini 3 Flash (preview) | **75%** | 1.94x | 83k / 191k | $0.068 |
+
+- **The LLM did not beat the simple searches.** Its solve rate is similar and its
+  average speedup is lower than guided search on both sets.
+- The small model repeats itself: about a quarter of its trials were variants it had
+  already tried. On `reduce_sum` it stayed at 3.6x to 3.7x in all six searches, while
+  guided search reached 11x to 16x.
+- It did best on the large matrix multiply: 2.64x in all three searches, against at
+  most 2.39x for the others. In the four-problem run, one of its three searches there
+  reached only 1.82x.
+- The larger model costs 18 times more per solved search, mostly for reasoning
+  tokens. With 12 searches each, the difference in speedup between the two models
+  is not conclusive.
+
+Files: `results/exp07_llm_all.json`, `results/exp07_llm.json`, and every model turn
+in [`results/transcripts/`](results/transcripts).
 
 [`RESULTS.md`](RESULTS.md) has every table, and [`docs/REPORT.md`](docs/REPORT.md)
 discusses them.
@@ -169,12 +204,13 @@ With an LLM:
 
 ```bash
 .venv/bin/pip install -e ".[llm]"
-export ANTHROPIC_API_KEY=...          # or OPENAI_API_KEY
+export ANTHROPIC_API_KEY=...          # or OPENAI_API_KEY, with OPENAI_BASE_URL for a compatible endpoint
 .venv/bin/kernelagent search --task conv1d_direct --shape large --strategy llm --budget 8
 ```
 
 Episodes are written to `results/transcripts/` and replay without a network call
-through `--replay`.
+through `--replay`. `KA_EXP_MODELS=<model> python -m experiments.exp07_llm` repeats the
+comparison above.
 
 ## Validated and not validated
 
@@ -184,12 +220,14 @@ through `--replay`.
 | CUDA builds, correctness and search | run on an NVIDIA L4 |
 | Triton builder | compiles, matches `torch.matmul` and benchmarks on the L4; not part of any search result |
 | Hardware counters (`ncu`) | not validated: the cloud container denies counter access (`ERR_NVGPUCTRPERM`) |
-| LLM proposer with a live model | not validated |
+| LLM proposer with a live model | run on the CPU suite with two Gemini models. The Anthropic transport has only run against scripted replies |
 
 ## Limitations
 
 - CPU kernels are single-threaded.
 - Search only chooses among each task's knobs. It cannot invent a schedule.
+- The LLM comparison uses two small Gemini models and one prompt. It says nothing about
+  larger models or the GPU kernels.
 - Budgets are small: 8 trials per search. On the 14 problems with a full
   enumeration, the best found is 1.5% behind the best possible on average.
 - Results come from one CPU, one GPU and one compiler each.
@@ -204,5 +242,9 @@ through `--replay`.
 - **A learned model has to earn its place.** My cost model barely ranked kernels on unseen tasks (Kendall tau 0.121), and guided
   search needed more builds than random search to reach its best.
 - **Some kernels have nothing left to tune.** The best of 64 reduction variants was only 4% faster than the default.
+- **An LLM isn't automatically a better search.** Gemini Flash-Lite had the lowest average speedup of the four strategies on my
+  16 problems, partly because it kept proposing variants it had already tried.
+- **Scripted tests missed a real bug.** My tool schemas told the model to wrap its arguments one level too deep, so every live
+  call was rejected. The scripted tests never read the schema, so they passed.
 - **Correctness checks find surprises.** Triton's matmul used TF32 by default and was off by up to 0.084. I switched it to full
   FP32 instead of loosening the test.

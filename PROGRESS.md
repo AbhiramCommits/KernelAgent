@@ -3,7 +3,7 @@
 | Phase | Status | Where |
 | --- | --- | --- |
 | Fix CI | done | `.github/workflows` |
-| Run the agent with a live LLM | blocked | needs an API key with a spending cap; the proposer is only tested with scripted and replayed transports |
+| Run the agent with a live LLM | done | `results/exp07_llm.json`, `results/exp07_llm_all.json`; $0.78 for the recorded runs |
 | Validate the GPU backends | done | `pytest -m gpu` (5 passed on an NVIDIA L4), `results/exp06_gpu_search.json` |
 | Performance-counters claim | done | claim removed; `ncu` was tried on the L4 and the container denied counter access (`ERR_NVGPUCTRPERM`) |
 | Speedups against strong baselines | done | `results/exp05_speedup_context.json` |

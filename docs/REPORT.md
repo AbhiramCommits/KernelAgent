@@ -204,8 +204,10 @@ while the 2–17x wins are far outside it.
 - **Library comparisons.** NumPy/BLAS timings are a separate column and are not
   the scoring baseline. BLAS is multi-threaded while the C++ kernels are
   single-threaded, so the comparison is intentionally unfavourable to the agent.
-- **LLM proposer.** It has only run against a scripted transport and transcript
-  replay. No result here involves a live model.
+- **LLM proposer.** Two small Gemini models ran live on the CPU suite
+  (`results/exp07_llm.json`, `results/exp07_llm_all.json`; tables in the README).
+  Neither beat guided search on geomean speedup. Larger models and the GPU kernels
+  were not tried.
 - **One GPU, two kernels.** The GPU section covers a dense matmul and a row
   reduction on one card.
 - **LLM ablation.** The feedback ablation uses the deterministic mutation

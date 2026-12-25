@@ -7,6 +7,7 @@ signal block removes the information from the proposer's input.
 
 from __future__ import annotations
 
+import json
 import random
 import re
 from pathlib import Path
@@ -342,7 +343,12 @@ class MutationProposer:
 
 
 class LLMProposer:
-    """Tool-calling LLM proposer with transcript replay support."""
+    """Tool-calling LLM proposer with transcript replay support.
+
+    By default the model only proposes and the search loop does every build and run, so a
+    budget of 8 means 8 timed variants, as for every other strategy. With ``explore=True``
+    the model may also build and time variants itself, which the budget does not count.
+    """
 
     name = "llm"
 
@@ -354,6 +360,8 @@ class LLMProposer:
         model: str | None = None,
         max_tool_calls: int = 8,
         transcript_dir: Path | None = None,
+        explore: bool = False,
+        transcript_log: Path | None = None,
     ) -> None:
         from .llm_agent import load_transcript
 
@@ -361,7 +369,12 @@ class LLMProposer:
         self.replay = Path(replay) if replay else None
         self.transcript_dir = transcript_dir
         self.max_tool_calls = max_tool_calls
+        self.explore = explore
+        # One JSON line per episode in a single file, instead of one file per episode.
+        self.transcript_log = transcript_log
         self.tokens = 0
+        self.input_tokens = 0
+        self.output_tokens = 0
         self._replay_proposals: list[KernelVariant] = []
         self._replay_cursor = 0
         if self.replay is not None:
@@ -415,10 +428,17 @@ class LLMProposer:
             max_tool_calls=self.max_tool_calls,
             seed=self.seed,
             model=self.model,
+            propose_only=not self.explore,
         )
         variant, transcript = agent.run(feedback, history)
         self.tokens += agent.tokens
-        save_transcript(transcript, self.transcript_dir)
+        self.input_tokens += agent.input_tokens
+        self.output_tokens += agent.output_tokens
+        if self.transcript_log is not None:
+            with self.transcript_log.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(transcript, sort_keys=True, default=str) + "\n")
+        else:
+            save_transcript(transcript, self.transcript_dir)
         if variant is None:
             return []
         return [variant]

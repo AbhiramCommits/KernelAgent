@@ -195,8 +195,9 @@ dependencies lazily and are unit-tested with parser fixtures. The LLM proposer
 supports Anthropic and OpenAI transports plus an offline `ScriptedTransport` and
 transcript replay. On a CPU-only machine without API keys, none of these paths is
 entered by the default CLI. The CUDA and Triton builders have run on an NVIDIA L4
-(`pytest -m gpu` and `experiments/exp06_gpu_search.py`); the LLM transports have not
-run against a live model.
+(`pytest -m gpu` and `experiments/exp06_gpu_search.py`); the OpenAI-compatible
+transport has run live with two Gemini models (`experiments/exp07_llm.py`). The
+Anthropic transport has not run against a live model.
 
 ## 8. Reproducibility
 

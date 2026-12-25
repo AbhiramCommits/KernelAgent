@@ -81,7 +81,9 @@ def _toy_tool(args: _Args) -> str:
 def test_tool_schema_and_validation() -> None:
     schemas = tool_schemas([_toy_tool])
     assert schemas[0]["name"] == "_toy_tool"
-    assert schemas[0]["input_schema"]["properties"]["args"]["properties"]["task"]["type"] == "string"
+    assert schemas[0]["input_schema"]["properties"]["task"]["type"] == "string"
+    # What the schema asks for is exactly what the validator accepts.
+    assert schemas[0]["input_schema"]["required"] == ["task"]
     validated = validate_tool_arguments(_toy_tool, {"task": "gemm", "budget": 2})
     assert validated["args"].task == "gemm"
 
