@@ -62,7 +62,7 @@ class TrialLedger:
         }
         record.update(trial.model_dump(mode="json"))
         with self.path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(record, sort_keys=True) + "\n")
+            handle.write(config.without_local_paths(json.dumps(record, sort_keys=True)) + "\n")
         return record
 
     def append_many(self, trials: list[Trial]) -> None:

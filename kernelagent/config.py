@@ -15,6 +15,13 @@ ROOT = Path(__file__).resolve().parent.parent
 CACHE_DIR = Path(os.environ.get("KA_CACHE_DIR", ROOT / ".kacache"))
 RESULTS_DIR = Path(os.environ.get("KA_RESULTS_DIR", ROOT / "results"))
 FIGURES_DIR = Path(os.environ.get("KA_FIGURES_DIR", ROOT / "figures"))
+
+
+def without_local_paths(text: str) -> str:
+    """Make paths in saved results relative to the repo, and shorten the home folder to ~."""
+    return text.replace(f"{ROOT}/", "").replace(str(Path.home()), "~")
+
+
 TASKS_DIR = Path(__file__).resolve().parent / "tasks"
 GPU_TASKS_DIR = Path(__file__).resolve().parent / "gpu_tasks"
 TRANSCRIPTS_DIR = RESULTS_DIR / "transcripts"
