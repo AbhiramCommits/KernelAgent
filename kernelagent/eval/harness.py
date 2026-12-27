@@ -385,5 +385,6 @@ def write_json(path: Path, payload: dict[str, Any]) -> None:
     """Write JSON with a stable key order and a trailing newline."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(payload, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8")
+    text = json.dumps(payload, indent=2, sort_keys=True, default=str)
+    tmp.write_text(config.without_local_paths(text) + "\n", encoding="utf-8")
     tmp.replace(path)

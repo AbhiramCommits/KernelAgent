@@ -20284,7 +20284,7 @@
           "spearman": 0.14335362799763024,
           "top1_regret": 0.23379631776397997
         },
-        "dataset": "/Users/abhiramkasireddi/KernelAgent/results/rank_dataset.jsonl",
+        "dataset": "results/rank_dataset.jsonl",
         "leakage": false,
         "pairwise_ranker": {
           "folds": 8,

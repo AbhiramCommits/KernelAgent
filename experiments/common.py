@@ -121,7 +121,8 @@ def write_experiment(
         **payload,
     }
     (results / f"{name}.json").write_text(
-        json.dumps(payload, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8"
+        config.without_local_paths(json.dumps(payload, indent=2, sort_keys=True, default=str)) + "\n",
+        encoding="utf-8",
     )
     if not trials:
         return payload
@@ -208,7 +209,8 @@ def assemble_summary() -> dict[str, Any]:
         "experiments": experiments,
     }
     (RESULTS / "summary.json").write_text(
-        json.dumps(summary, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8"
+        config.without_local_paths(json.dumps(summary, indent=2, sort_keys=True, default=str)) + "\n",
+        encoding="utf-8",
     )
     return summary
 
